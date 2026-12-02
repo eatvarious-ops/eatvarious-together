@@ -765,6 +765,10 @@ function ReviewCard({ report: r, admin, close }) {
         : r.type === "menu"
           ? ["ko"]
           : [];
+  const reviewingRestaurant = admin && r.type === "restaurant";
+  const visibleChanges = Object.entries(r.changes).filter(
+    ([key]) => !reviewingRestaurant || (key !== "lat" && key !== "lng"),
+  );
   const pending = ["pending", "failed"].includes(r.status),
     reviewable = admin && pending,
     others = db.reports.filter(
@@ -846,7 +850,14 @@ function ReviewCard({ report: r, admin, close }) {
               </tr>
             </thead>
             <tbody>
-              {Object.entries(r.changes).map(([k, v]) => (
+              {reviewingRestaurant && !r.changes.address && (
+                <tr>
+                  <td>{t("주소", "Address")}</td>
+                  <td>—</td>
+                  <td>{t("입력된 주소 없음", "No address provided")}</td>
+                </tr>
+              )}
+              {visibleChanges.map(([k, v]) => (
                 <tr key={k}>
                   <td>
                     <label>
@@ -864,7 +875,9 @@ function ReviewCard({ report: r, admin, close }) {
                           }
                         />
                       )}{" "}
-                      {labels[k]?.[idx] || k}
+                      {reviewingRestaurant && k === "address"
+                        ? t("주소", "Address")
+                        : labels[k]?.[idx] || k}
                     </label>
                   </td>
                   <td>

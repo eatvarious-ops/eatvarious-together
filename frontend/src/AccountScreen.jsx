@@ -13,7 +13,7 @@ export default function AccountScreen({ signup, onSwitch, onSuccess }) {
     [created, setCreated] = useState(false);
   const registering = signup && !created;
   const title = registering
-    ? t("학생 회원가입", "Create a student account")
+    ? t("회원가입", "Create an account")
     : t("로그인", "Sign in");
   const messages = {
     mismatch: t(
@@ -81,8 +81,8 @@ export default function AccountScreen({ signup, onSwitch, onSuccess }) {
         {created && (
           <p className="noticebox" role="status">
             {t(
-              "학생 계정이 만들어졌어요. 비밀번호를 입력해 로그인하세요.",
-              "Student account created. Enter your password to sign in.",
+              "계정이 만들어졌어요. 비밀번호를 입력해 로그인하세요.",
+              "Account created. Enter your password to sign in.",
             )}
           </p>
         )}
