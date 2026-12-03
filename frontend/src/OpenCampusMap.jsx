@@ -18,14 +18,18 @@ export default function OpenCampusMap({
   restaurants,
   lang,
   onSelect,
+  selectedId,
+  searchOverlay,
   onPick,
   pick,
+  focusPoint,
   userLocation,
   mapRef,
-  pinHtml,
+  restaurantPin,
   onSource,
 }) {
   const node = useRef(null);
+  const pins = useRef(new Map());
   const handlers = useRef({});
   handlers.current = { onSelect, onPick, pick, onSource };
   useEffect(() => {
@@ -53,7 +57,12 @@ export default function OpenCampusMap({
     const resize = () => {
       map.invalidateSize({ pan: false });
       if (!initialFit && container.clientWidth && container.clientHeight) {
-        map.fitBounds(campusBounds, { padding: [12, 12], animate: false });
+        if (valid(focusPoint)) map.setView(focusPoint, 17, { animate: false });
+        else map.fitBounds(campusBounds, {
+          paddingTopLeft: [12, searchOverlay ? 118 : 12],
+          paddingBottomRight: [12, 12],
+          animate: false,
+        });
         initialFit = true;
       }
     };
@@ -112,7 +121,7 @@ export default function OpenCampusMap({
       map.remove();
       mapRef.current = null;
     };
-  }, [mapRef]);
+  }, [mapRef, searchOverlay, focusPoint]);
   useEffect(() => {
     const map = mapRef.current;
     const group = L.layerGroup().addTo(map);
@@ -122,16 +131,20 @@ export default function OpenCampusMap({
         title: name,
         alt: name,
         icon: L.divIcon({
-          html: pinHtml(r.color),
+          html: restaurantPin.html(r.color),
           className: "itda-map-pin",
-          iconSize: [27, 33],
-          iconAnchor: [13.5, 33],
+          iconSize: [restaurantPin.size, restaurantPin.size],
+          iconAnchor: [restaurantPin.size / 2, restaurantPin.size],
         }),
       }).addTo(group);
-      marker.getElement()?.setAttribute("aria-label", name);
+      const element = marker.getElement();
+      if (element) {
+        element.setAttribute("aria-label", name);
+        pins.current.set(r.id, element);
+      }
       const label = document.createElement("span");
       label.textContent = name;
-      marker.bindTooltip(label, { direction: "top", offset: [0, -28] });
+      marker.bindTooltip(label, { direction: "top", offset: [0, -restaurantPin.size - 6] });
       marker.on("click", () => {
         if (handlers.current.onPick)
           handlers.current.onPick({ lat: r.lat, lng: r.lng });
@@ -157,8 +170,18 @@ export default function OpenCampusMap({
       "itda-picked",
       lang === "ko" ? "선택한 위치" : "Selected location",
     );
-    return () => group.remove();
-  }, [restaurants, lang, pick, userLocation, mapRef, pinHtml]);
+    return () => {
+      pins.current.clear();
+      group.remove();
+    };
+  }, [restaurants, lang, pick, userLocation, mapRef, restaurantPin]);
+  useEffect(() => {
+    for (const [id, pin] of pins.current) {
+      pin.classList.toggle("itda-selected-pin", selectedId === id);
+      if (selectedId === id) pin.setAttribute("aria-current", "true");
+      else pin.removeAttribute("aria-current");
+    }
+  }, [selectedId, restaurants, lang, pick, userLocation]);
   return (
     <div
       ref={node}

@@ -1,0 +1,521 @@
+.flowScreen {
+  --flow-padding: 24px;
+  display: flex;
+  flex-direction: column;
+  margin: 16px auto 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: white;
+}
+.flowScreen.accountPane {
+  max-width: 480px;
+}
+.contributionScreen {
+  max-width: 660px;
+}
+.flowBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding-inline: 4px;
+  text-align: center;
+}
+.flowBar strong {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.flowBar button,
+.flowBar > span {
+  flex: 0 0 44px;
+}
+.flowBar button {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 50%;
+}
+.flowContent {
+  padding: 14px var(--flow-padding) 26px;
+}
+.flowSrOnly,
+.reportIngredient input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.accountForm {
+  position: relative;
+  display: grid;
+  gap: 16px;
+}
+.accountModes,
+.flowActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.accountModes {
+  border-bottom: 1px solid var(--line);
+}
+.accountModes button {
+  min-height: 48px;
+  padding: 4px 6px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.accountModes button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green-dark);
+  font-weight: 700;
+}
+.accountIntro {
+  margin: 4px 0 6px;
+}
+.accountContext {
+  font-weight: 500;
+}
+.accountForm > .primary {
+  margin-top: 8px;
+}
+.accountForm .accountSignupLink {
+  margin-top: -8px;
+}
+.accountCreated {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--control-radius);
+  background: #e8f6d8;
+  color: var(--green-dark);
+  font-size: 0.875rem;
+}
+.accountCreated svg {
+  margin-top: 2px;
+}
+.accountField {
+  display: grid;
+  gap: 6px;
+}
+.accountField > label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.accountField input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--ink);
+  background: white;
+}
+.accountField input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.accountField input[aria-invalid="true"]:focus-visible {
+  outline-color: var(--danger);
+  outline-offset: -2px;
+}
+.accountField .fieldError {
+  margin: 0;
+}
+.accountInputWithAction,
+.reportPhotoPicker {
+  position: relative;
+}
+.accountInputWithAction input {
+  padding-right: 48px;
+}
+.passwordToggle {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.accountSignupLink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.accountSignupLink button {
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+.flowScreen .contributionForm {
+  --form-padding: var(--flow-padding);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  border: 0;
+  border-radius: 0 0 20px 20px;
+  padding: 14px var(--flow-padding) 0;
+}
+.reportIntro {
+  position: relative;
+  margin-bottom: 28px;
+}
+.reportIntro > p:last-child {
+  font-size: 0.875rem;
+}
+.reportNoticeIntro > p:last-child {
+  margin-top: 16px;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.reportIntro h1,
+.receiptBody h1 {
+  font-size: 1.5rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.reportIntro p,
+.receiptBody > p,
+.reportHint {
+  color: var(--muted);
+}
+.reportIntro h1 + p {
+  margin-top: 4px;
+}
+.reportIntro .reportParent {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.reportSection {
+  margin-bottom: 30px;
+}
+.reportSection textarea {
+  resize: none;
+}
+.reportMethod[aria-invalid="true"]:focus-visible {
+  outline-color: var(--danger);
+}
+.reportSection:last-child {
+  margin-bottom: 0;
+}
+.reportSection > .formlabel:last-child {
+  margin-bottom: 0;
+}
+.reportSectionTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 1.25rem;
+}
+.reportSectionTitle span,
+.reportHint,
+.reportIngredient small,
+.reportMeatNote p {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.reportHint {
+  margin-block: 6px 10px;
+}
+.reportIngredientList {
+  border-top: 1px solid var(--line);
+}
+.reportIngredient small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+}
+.reportMeatNote label,
+.reportLocationStatus,
+.reportPendingNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reportMeatNote label {
+  min-height: 48px;
+  cursor: pointer;
+}
+.reportMeatNote input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+}
+.reportMeatNote p {
+  margin-left: 30px;
+}
+.reportMethod {
+  width: 100%;
+  min-height: var(--control-height);
+}
+.reportMethod[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.reportLocation .itda-map {
+  height: 260px;
+  min-height: 0;
+}
+.reportDuplicate {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.reportDuplicate strong {
+  display: block;
+  color: var(--ink);
+}
+.reportDuplicate button {
+  min-height: 44px;
+}
+.reportPendingNotice {
+  padding-block: 4px 8px;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.reportPendingNotice svg {
+  flex: none;
+}
+.reportIngredient {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 216px);
+  align-items: center;
+  gap: 5px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.reportIngredient > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.reportIngredient label {
+  position: relative;
+}
+.reportIngredient label span {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 3px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+  cursor: pointer;
+}
+.reportIngredient input:checked + span {
+  background: #e8f6d8;
+  color: var(--green-dark);
+  box-shadow: inset 0 0 0 1px var(--green);
+  font-weight: 700;
+}
+.reportIngredient input:focus-visible + span,
+.reportPhotoPicker:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.reportPhoto {
+  margin-bottom: 20px;
+}
+.reportPhotoPicker,
+.reportPhotoSelected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reportPhotoPicker {
+  min-height: 54px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--control-radius);
+  color: var(--green-dark);
+  font-weight: 650;
+}
+.reportPhotoPicker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.reportPhotoTiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reportPhotoTiles .reportPhotoPicker,
+.reportPhotoSelected {
+  position: relative;
+  display: grid;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.reportPhotoTiles .reportPhotoPicker {
+  border-style: dashed;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.reportPhotoSelected img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reportPhotoSelected span {
+  min-width: 0;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+}
+.reportPhotoSelected button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  align-items: start;
+  justify-items: end;
+  padding: 6px;
+  color: white;
+}
+.reportPhotoSelected button svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: rgb(23 34 27 / 75%);
+}
+.contributionForm .errorbanner,
+.contributionForm .errorbanner + button {
+  margin-bottom: 12px;
+}
+.flowScreen .contributionForm .actions {
+  display: grid;
+  justify-content: stretch;
+  gap: 4px;
+  margin: auto calc(-1 * var(--flow-padding)) 0;
+  padding: 12px var(--flow-padding) max(12px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.receiptScreen {
+  min-height: 400px;
+}
+.receiptBody {
+  flex: 1;
+  padding-top: 20px;
+}
+.receiptBody > svg {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--green);
+}
+.receiptBody h1:focus {
+  outline: none;
+}
+.receiptBody h1 + p {
+  margin-top: 6px;
+}
+.receiptFacts {
+  margin: 22px 0 0;
+  border-top: 1px solid var(--line);
+}
+.receiptFacts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.receiptFacts dt {
+  color: var(--muted);
+}
+.receiptDetails ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receiptFacts dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.receiptFacts .receiptDetails dd {
+  font-weight: 500;
+}
+.flowActions {
+  gap: 8px;
+  padding: 12px var(--flow-padding) max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 20px 20px;
+  background: white;
+  box-shadow: var(--action-shadow);
+}
+@media (max-width: 720px) {
+  .flowScreen,
+  .flowScreen.accountPane {
+    --flow-padding: 16px;
+    min-height: calc(100dvh - 60px);
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .flowActions,
+  .flowScreen .contributionForm .actions {
+    border-radius: 0;
+  }
+  .reportIngredient {
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(216px, 64%));
+  }
+}
+@media (max-width: 720px) and (min-height: 420px) {
+  .receiptScreen .flowActions {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+  }
+  .contributionForm :is(.reportIngredient, .reportPhotoPicker, .errorbanner) {
+    scroll-margin-bottom: 112px;
+  }
+}

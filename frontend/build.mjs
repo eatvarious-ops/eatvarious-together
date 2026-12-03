@@ -31,7 +31,7 @@ if (Boolean(config.supabaseUrl) !== Boolean(config.supabaseAnonKey)) {
   throw new Error("Set both ITDA_SUPABASE_URL and ITDA_SUPABASE_PUBLIC_KEY.");
 }
 const html =
-  '<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#235c49"><title>잇다 · 캠퍼스 식당 지도</title><style>' +
+  '<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#167a3d"><title>잇다 · 캠퍼스 식당 지도</title><style>' +
   css +
   '</style></head><body><div id="itda-campus-app"></div><script>window.ITDA_CONFIG=' +
   JSON.stringify(config).replaceAll("<", "\\u003c") +

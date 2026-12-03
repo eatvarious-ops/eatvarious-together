@@ -1,6 +1,6 @@
 // In-memory HTTP fixtures for the UI test. Live Auth and RLS are checked separately.
 import { build } from "esbuild";
-import { applyReport } from "../src/domain.js";
+import { applyReport, fields, higherPriority } from "../src/domain.js";
 import { randomUUID } from "node:crypto";
 const bundle = await build({
   entryPoints: ["src/seed.js"],
@@ -74,6 +74,7 @@ export async function mockFetch(input, init = {}) {
       user: a.user,
     });
   }
+  if (path.endsWith("/auth/v1/user")) return user ? json(user) : json({}, 401);
   if (path.endsWith("/logout")) return new Response(null, { status: 204 });
   if (path.endsWith("/itda-place-search") || path.endsWith("/itda-menu-extract")) {
     if (user?.app_metadata.role !== "admin")
@@ -99,9 +100,30 @@ export async function mockFetch(input, init = {}) {
   if (path.endsWith("/review_report")) {
     if (user?.app_metadata.role !== "admin") return json({}, 403);
     const r = catalog.reports.find((r) => r.id === body.p_id);
-    applyReport(catalog, r, body.p_keys);
+    if (!r || !["pending", "failed"].includes(r.status))
+      return json({message: "ALREADY_REVIEWED"}, 400);
+    r.reviewer = user.user_metadata.username;
+    r.reviewed_at = new Date().toISOString();
+    if (!body.p_approve) {
+      r.status = "rejected";
+      r.reason = body.p_reason;
+      r.approved_keys = [];
+      return json("rejected");
+    }
+    const effective = body.p_keys.filter((key) => !fields.includes(key) ||
+      !catalog.reports.some((other) => other.id !== r.id && other.status === "pending" &&
+        other.type === "edit" && other.mid === r.mid && Object.hasOwn(other.changes, key) &&
+        other.changes[key] !== r.changes[key] && higherPriority(other, r)));
+    if (body.p_keys.length && !effective.length) {
+      r.status = "failed";
+      r.reason = "HIGHER_PRIORITY_REPORT";
+      r.approved_keys = [];
+      return json("failed");
+    }
+    applyReport(catalog, r, effective);
     r.status = "approved";
-    r.approved_keys = body.p_keys;
+    r.reason = null;
+    r.approved_keys = effective;
     return json("approved");
   }
   if (path.startsWith("/rest/v1/")) {
