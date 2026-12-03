@@ -8,6 +8,15 @@ export const remote =
   config.supabaseUrl && config.supabaseAnonKey
     ? createClient(config.supabaseUrl, config.supabaseAnonKey)
     : null;
+// Check the account's role before saving a session or notifying the app.
+const loginClient = remote && createClient(config.supabaseUrl, config.supabaseAnonKey, {
+  auth: {
+    storageKey: "itda.pending-login",
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+});
 const key = "itda.preview.catalog.v1";
 export function fromSession(s) {
   const u = s?.user;
@@ -33,9 +42,9 @@ export async function registerStudent(username, password) {
     throw new Error(data?.code || "network");
   }
 }
-export async function signIn(username, password) {
+export async function signIn(username, password, operator) {
   if (!remote) throw new Error("network");
-  const { data, error } = await remote.auth.signInWithPassword({
+  const { data, error } = await loginClient.auth.signInWithPassword({
     email: username + "@accounts.itda.invalid",
     password,
   });
@@ -47,7 +56,20 @@ export async function signIn(username, password) {
         : "network",
     );
   }
-  return fromSession(data.session);
+  const session = data.session;
+  const account = fromSession(session);
+  if (!account) throw new Error("network");
+  if (account.admin !== operator) {
+    await loginClient.auth.signOut({ scope: "local" });
+    throw new Error(operator ? "operator_account_required" : "student_account_required");
+  }
+  const result = await remote.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  });
+  const signedIn = fromSession(result.data.session);
+  if (result.error || !signedIn) throw new Error("network");
+  return signedIn;
 }
 export async function signOut() {
   const { error } = await remote.auth.signOut({ scope: "local" });

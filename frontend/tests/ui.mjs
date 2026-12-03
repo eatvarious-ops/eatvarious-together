@@ -4,8 +4,31 @@ import {catalog,mockFetch} from './account-api.mjs';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {within,fireEvent} from '@testing-library/dom';
 const errors=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));vc.on('error',e=>errors.push(String(e)));
+let nextReportResponse = "fail";
+const reportPosts = [];
+let photoUploads = 0;
+async function fetchWithReportFailures(input, init) {
+  const url = new URL(input.url || input);
+  if (url.pathname.startsWith("/storage/v1/object/evidence/") && init?.method === "POST") {
+    photoUploads++;
+    return Response.json({ Key: url.pathname.split("/object/").at(-1) }, { status: 200 });
+  }
+  if (url.pathname === "/rest/v1/reports" && init?.method === "POST") {
+    reportPosts.push(JSON.parse(init.body));
+    if (nextReportResponse === "fail") {
+      nextReportResponse = "lost";
+      return Response.json({ message: "temporary failure" }, { status: 503 });
+    }
+    if (nextReportResponse === "lost") {
+      nextReportResponse = "";
+      await mockFetch(input, init);
+      return Response.json({ message: "response lost" }, { status: 503 });
+    }
+  }
+  return mockFetch(input, init);
+}
 const dom=new JSDOM(fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8').replace(/window\.ITDA_CONFIG=[^<]+/, 'window.ITDA_CONFIG={"supabaseUrl":"https://itda-test.supabase.co","supabaseAnonKey":"test-public"}'),{url:'http://localhost/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
- Object.assign(w,{structuredClone,ResizeObserver:class {observe(){}disconnect(){}},scrollTo:()=>{},TextDecoder,TextEncoder,Response,Request,Headers,fetch:mockFetch,WebSocket});
+ Object.assign(w,{structuredClone,ResizeObserver:class {observe(){}disconnect(){}},scrollTo:()=>{},TextDecoder,TextEncoder,Response,Request,Headers,fetch:fetchWithReportFailures,WebSocket});
  w.localStorage.setItem('itda.lang','ko')
 }});
 const w=dom.window,d=w.document,ui=within(d.body),sleep=()=>new Promise(r=>setTimeout(r,50));
@@ -13,41 +36,152 @@ async function wait(fn){for(let i=0;i<50;i++){try{const val=fn();if(val)return v
 const btn=(n)=>ui.getByRole('button',{name:n,exact:true});
 async function click(el){fireEvent.click(el);await sleep()}
 const count=()=>d.querySelectorAll('.result').length;
-await wait(()=>count()===6);await click(btn('돼지고기 없음'));await click(btn('해산물 없음'));
+await wait(()=>count()===6);
+const search = ui.getByLabelText('검색어');
+for (const location of ['인문대학', 'HUMANITIES AREA']) {
+  fireEvent.change(search, { target: { value: location } });
+  fireEvent.submit(search.form);
+  await wait(() => count() === 1);
+  assert.match(d.querySelector('.result').textContent, /초록한끼/);
+  assert.equal(d.querySelectorAll('.itda-map-pin').length, 1);
+}
+await click(btn('검색 지우기'));
+await click(btn('식재료 조건 선택'));await click(ui.getByRole('checkbox',{name:'돼지고기 없음'}));await click(ui.getByRole('checkbox',{name:'해산물 없음'}));
+assert.equal(count(), 6);
+await click(btn('결과 보기'));
 assert.ok(count()<6&&count()>0);assert.ok(![...d.querySelectorAll('.result')].some(x=>x.textContent.includes('한칸 샌드')));assert.equal(d.querySelectorAll('.itda-map-pin').length,count());
-await click(btn('초기화'));await click(btn('초록한끼'));await click(btn('메뉴 추가하기'));await click(btn('회원가입'));
+await click(btn('식재료 조건 선택'));await click(btn('초기화'));await click(btn('결과 보기'));
+await click(d.querySelector('.itda-map-pin[aria-label="초록한끼"]'));
+const restaurant = d.querySelector('.result[aria-current=true]');
+assert.match(restaurant.textContent,/초록한끼/);
+await click(restaurant);await click(btn('메뉴 추가'));await click(btn('학생 회원가입'));
 const form=()=>within(d.querySelector('.accountPane form'));
 const fill=(index,value)=>fireEvent.change(d.querySelectorAll('.accountPane input')[index],{target:{value}});
 const submit=async name=>{await click(form().getByRole('button',{name,exact:true}));};
-fill(0,'student');fill(1,'fixture-student');fill(2,'typo');await submit('학생 회원가입');assert.match(d.body.textContent,/일치하지 않아요/);
-fill(2,'fixture-student');await submit('학생 회원가입');assert.match(d.body.textContent,/학생 계정이 만들어졌어요/);
+fill(0,'student');fill(1,'fixture-student');fill(2,'typo');await submit('가입하기');assert.match(d.body.textContent,/일치하지 않아요/);
+assert.equal(d.querySelector('.accountPane input[aria-invalid=true]').autocomplete,'new-password');
+await click(btn('비밀번호 표시'));assert.equal(d.querySelectorAll('.accountPane input')[1].type,'text');
+await click(btn('비밀번호 숨기기'));assert.equal(d.querySelectorAll('.accountPane input')[1].type,'password');
+fill(2,'fixture-student');await submit('가입하기');assert.match(d.body.textContent,/가입이 완료됐어요/);
 fill(1,'fixture-wrong');await submit('로그인');assert.match(d.body.textContent,/아이디 또는 비밀번호를 확인/);
+await click(btn('운영진 로그인'));
 fill(1,'fixture-student');await submit('로그인');
-let input=ui.getByLabelText('메뉴 이름 (한글) *');fireEvent.change(input,{target:{value:'테스트 메뉴'}});
-const meatGroup = within(ui.getByRole('group', {name: '고기', exact: true}));
-const meat = name => meatGroup.getByRole('button', {name, exact: true});
-const selected = name => meat(name).getAttribute('aria-pressed') === 'true';
-assert.ok(selected('고기 미확인'));
-await click(meat('고기 포함 · 종류 모름'));
-assert.ok(selected('고기 포함 · 종류 모름'));
-await click(btn('제보 제출하기'));
+assert.match(form().getByRole('alert').textContent, /운영진 계정으로 로그인/);
+assert.equal(w.localStorage.getItem('sb-itda-test-auth-token'), null);
+await click(btn('학생 로그인'));
+fill(1,'fixture-student');await submit('로그인');
+let input=ui.getByLabelText('한글 이름 (필수)');fireEvent.change(input,{target:{value:'테스트 메뉴'}});
+const ingredient = (key, state) => d.querySelector('input[name="ingredient-' + key + '"][value="' + state + '"]');
+const unknownMeat = ui.getByRole('checkbox', {name: '고기가 들어갔지만 종류는 몰라요'});
+assert.ok(ingredient('beef', 'unknown').checked);
+await click(unknownMeat);
+assert.ok(unknownMeat.checked);
+await click(btn('메뉴 추가 제보하기'));
 assert.match(d.body.textContent, /확인 방법을 선택해주세요/);
-await click(meat('고기 없음'));
-assert.ok(selected('고기 없음'));
-await click(meat('소고기'));
-await click(meat('닭고기'));
-await click(meat('기타 고기'));
-await click(meat('기타 고기'));
-assert.ok(selected('소고기') && selected('닭고기') && !selected('기타 고기'));
-assert.ok(!selected('고기 없음') && !selected('고기 포함 · 종류 모름'));
-await click(btn('제보 제출하기'));assert.match(d.body.textContent,/확인 방법을 선택해주세요/);
-fireEvent.change(ui.getByLabelText('확인 방법',{exact:true}),{target:{value:'staff'}});await click(btn('제보 제출하기'));await wait(()=>d.querySelector('.reportRow'));assert.match(d.querySelector('.reportRow').textContent,/검토 대기/);let db=catalog;assert.equal(db.menus.length,14);
-await click(btn('로그아웃'));await click(btn('로그인'));fill(0,'reviewer');fill(1,'fixture-reviewer');await submit('로그인');await click(btn('내 계정'));await click(btn('운영진 검토함'));await click(d.querySelector('.reportRow'));await click(btn('선택 항목 승인'));await wait(()=>!d.querySelector('[role=dialog]'));db=catalog;assert.equal(db.menus.length,15);const {pork, beef, chicken, other} = db.menus.at(-1).ingredients;
+await click(ingredient('beef', 'yes'));
+await click(ingredient('pork', 'no'));
+await click(ingredient('chicken', 'yes'));
+assert.ok(ingredient('beef', 'yes').checked && ingredient('pork', 'no').checked && ingredient('chicken', 'yes').checked);
+assert.ok(!unknownMeat.checked);
+await click(btn('메뉴 추가 제보하기'));assert.match(d.body.textContent,/확인 방법을 선택해주세요/);
+const method=ui.getByLabelText('정보 수집 경로',{exact:true});
+const memo=ui.getByLabelText('메모 (선택)',{exact:true});
+const file=d.querySelector('.contributionForm input[type=file]');
+assert.equal(file.multiple,false);
+fireEvent.change(method,{target:{value:'staff'}});
+fireEvent.change(memo,{target:{value:'실패 후에도 유지되는 메모'}});
+fireEvent.change(file,{target:{files:[new w.File(['test'],'evidence.png',{type:'image/png'})]}});
+await click(btn('메뉴 추가 제보하기'));
+await wait(()=>d.body.textContent.includes('제보를 제출하지 못했습니다.'));
+assert.equal(input.value,'테스트 메뉴');
+assert.equal(method.value,'staff');
+assert.equal(memo.value,'실패 후에도 유지되는 메모');
+assert.equal(d.querySelector('.reportPhotoSelected').title,'evidence.png');
+assert.equal(catalog.reports.length,0);
+await click(btn('메뉴 추가 제보하기'));
+await wait(()=>d.querySelector('.receiptScreen h1')?.textContent.includes('제보를 접수했어요'));
+assert.equal(catalog.reports.length,1);
+assert.equal(reportPosts.length,2);
+assert.equal(reportPosts[0].id,reportPosts[1].id);
+assert.equal(photoUploads,1);
+assert.match(d.querySelector('.receiptFacts').textContent,/테스트 메뉴.*검토 대기/);
+assert.match(d.querySelector('.receiptDetails').textContent,/돼지고기 · 미포함.*소고기 · 포함.*사진 · 1장 첨부/);
+assert.doesNotMatch(d.querySelector('.receiptDetails').textContent,/실패 후에도 유지되는 메모/);
+await click(btn('내 제보 보기'));
+const firstRow = await wait(()=>d.querySelector('.reportRow'));
+assert.match(firstRow.textContent,/검토 대기/);
+assert.equal(firstRow.getAttribute('aria-current'), 'true');
+const db=catalog;
+assert.equal(db.menus.length,14);
+const original=db.reports.at(-1);
+const openReport=async (id)=>click(await wait(()=>[...d.querySelectorAll('.reportRow')].find(row=>row.textContent.includes(id))));
+const dialog=()=>within(d.querySelector('[role=dialog]'));
+const pickField=async (key)=>click(d.querySelector(`[data-field="${key}"] input`));
+const outcome=key=>d.querySelector(`[data-field="${key}"] [data-outcome]`)?.dataset.outcome;
+const closeReport=async ()=>click(dialog().getByRole('button',{name:'닫기',exact:true}));
+const login=async (id,password)=>{
+  await click(btn('내 계정'));await click(btn('로그아웃'));await click(btn('로그인'));
+  fill(0,id);fill(1,password);await submit('로그인');
+  if (id === 'reviewer') {
+    assert.match(form().getByRole('alert').textContent, /학생 계정으로 로그인/);
+    assert.equal(w.localStorage.getItem('sb-itda-test-auth-token'), null);
+    await click(btn('운영진 로그인'));
+    fill(1,password);await submit('로그인');
+  }
+  await click(btn('내 제보'));
+};
+await login('reviewer','fixture-reviewer');
+await click(btn('제보 관리'));await openReport('테스트 메뉴');
+assert.ok(d.querySelector('[data-field=ko] input').disabled);
+for (const key of ['beef','chicken','photo']) await pickField(key);
+await click(btn('선택 항목 승인'));
+await wait(()=>outcome('ko')==='applied');
+assert.equal(db.menus.length,15);
+const {pork, beef, chicken, other} = db.menus.at(-1).ingredients;
 assert.deepEqual([pork, beef, chicken, other], ['unknown', 'yes', 'yes', 'unknown']);
-assert.equal(db.reports.at(-1).memo, '');
+assert.equal(db.reports.at(-1).memo, '실패 후에도 유지되는 메모');
 assert.equal(db.reports.at(-1).status,'approved');
-await click(btn('식당 찾기'));fireEvent.change(ui.getByLabelText('검색 대상'),{target:{value:'menu'}});fireEvent.change(ui.getByLabelText('검색어'),{target:{value:'테스트'}});await sleep();assert.equal(count(),1);assert.match(d.querySelector('.result').textContent,/초록한끼/);
+await closeReport();
+const menu=db.menus.at(-1);
+const base={uid:original.uid, author:original.author, rid:menu.rid, mid:menu.id,
+  type:'edit', created_at:'2026-12-02T00:00:00Z', status:'pending'};
+db.reports.push(
+  {...base,id:'weak',title:'부분 승인 검증',method:'self',changes:{egg:'no',dairy:'no'}},
+  {...base,id:'strong',title:'반려 사유 검증',method:'staff',changes:{dairy:'yes'}},
+);
+fireEvent(w,new w.Event('storage'));
+await openReport('부분 승인 검증');
+assert.ok(btn('선택 항목 승인').disabled);
+await pickField('egg');await pickField('dairy');
+await click(btn('선택 항목 승인'));
+await wait(()=>outcome('dairy')==='excluded');
+assert.equal(outcome('egg'),'applied');
+assert.equal(menu.ingredients.egg,'no');
+assert.equal(menu.ingredients.dairy,'unknown');
+await closeReport();
+await openReport('반려 사유 검증');await click(btn('반려'));
+assert.ok(btn('반려하기').disabled);
+await click(dialog().getByRole('radio',{name:'기타',exact:true}));
+assert.ok(btn('반려하기').disabled);
+fireEvent.change(dialog().getByRole('textbox'),{target:{value:'근거 날짜를 확인해 주세요.'}});
+await click(btn('반려하기'));
+await wait(()=>d.querySelector('.sheetOutcome.rejected'));
+assert.match(d.querySelector('.sheetOutcome.rejected').textContent,/근거 날짜를 확인해 주세요.*처리 일시/);
+await closeReport();
+await login('student','fixture-student');
+await openReport('부분 승인 검증');
+assert.equal(outcome('egg'),'applied');
+assert.equal(outcome('dairy'),'excluded');
+assert.equal(d.querySelector('[data-field] input'),null);
+await click(btn('반영된 정보 보기'));
+await wait(()=>d.querySelector('.catalogIngredients'));
+assert.match(d.querySelector('.catalogIngredients').textContent,/계란미포함.*유제품미확인/);
+await click(btn('식당 찾기'));
+fireEvent.change(ui.getByLabelText('검색어'),{target:{value:'테스트'}});
+await wait(()=>count()===1);
+assert.match(d.querySelector('.result').textContent,/초록한끼.*테스트 메뉴/);
+assert.doesNotMatch(d.querySelector('.result').textContent,/가든 채소 보울/);
 await click(btn('Switch to English'));assert.equal(w.localStorage.getItem('itda.lang'),'en');assert.ok(ui.getByRole('heading',{name:'Campus food finder.'}));assert.deepEqual(errors,[]);
-console.log('PASS: 6 restaurants, 14 menus, multi-filter same-menu rule, map/list synchronized, authenticated form continuity, method validation, pending isolation, approval publication, menu search, language preference, no DOM execution errors');
+console.log('PASS: search/filters, login and report retry, review/rejection, persisted partial approval in My reports and public menu, language preference');
 w.close();
 

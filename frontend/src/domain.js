@@ -163,18 +163,24 @@ function searchMatch(records, term) {
   }
   return best || { rank: -1, suffix: "" };
 }
-export function explore(db, { query, mode, selected, sort, location }) {
+export function explore(db, { query, selected, sort, location }) {
   const q = query.trim();
   if (query.length && !q) return [];
+  const locationQuery = q.normalize("NFKC").toLowerCase();
   const rows = db.restaurants
     .filter((r) => !r.hidden)
     .map((r) => {
       const ms = db.menus.filter((m) => m.rid === r.id && !m.hidden),
         good = ms.filter((m) => matches(m, selected));
-      const { rank, suffix } = searchMatch(
-        mode === "menu" && q ? good : [r],
-        q,
+      const nameMatch = searchMatch([r], q);
+      const matchesLocation = locationQuery && [r.address, r.addressEn].some(
+        (address) => typeof address === "string" && address.normalize("NFKC").toLowerCase().includes(locationQuery),
       );
+      const matchesName = nameMatch.rank >= 0;
+      const matchingMenus = matchesName ? good : good.filter((menu) => searchMatch([menu], q).rank >= 0);
+      const textMatch = matchesName ? nameMatch : searchMatch(matchingMenus, q);
+      const { rank, suffix } = textMatch.rank < 0 && matchesLocation ? { rank: 0, suffix: "" } : textMatch;
+      const previewMenus = matchesLocation ? good : matchingMenus;
       const counts = tags.map(
         (t) => ms.filter((m) => matches(m, [t.id])).length,
       );
@@ -184,6 +190,7 @@ export function explore(db, { query, mode, selected, sort, location }) {
         ...r,
         ms,
         good,
+        previewMenus,
         rank,
         suffix,
         rep,

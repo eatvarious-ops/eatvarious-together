@@ -83,9 +83,19 @@ function Icon({ name }) {
     </svg>
   );
 }
-const pinSvg =
-  '<svg viewBox="0 0 28 34" xmlns="http://www.w3.org/2000/svg"><path d="M14 32c-2.4-3.1-11-12.2-11-19a11 11 0 0 1 22 0c0 6.8-8.6 15.9-11 19Z" fill="COLOR" stroke="white" stroke-width="2"/><path d="M9 7v5a2 2 0 0 0 4 0V7m-2 0v13m6-13c-1.5 2-2 4.3-2 7h3m0-7v13" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"/></svg>';
-const pinHtml = (color) => pinSvg.replace("COLOR", pinColor(color));
+const pinOutline = "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0Z";
+const pinHole = "M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z";
+const restaurantPin = {
+  size: 32,
+  html(color) {
+    const fill = pinColor(color);
+    // Keep the visible tip at the bottom center of the icon in both map providers.
+    return `<svg viewBox="0 -2 24 24" width="${this.size}" height="${this.size}" overflow="visible" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <path class="itda-pin-ring" d="${pinOutline}" fill="none" stroke="${fill}" stroke-width="4" stroke-linejoin="round"/>
+      <path d="${pinOutline} ${pinHole}" fill="${fill}" fill-rule="evenodd" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>`;
+  },
+};
 const naverPromises = new Map();
 let naverAuthRejected = false;
 function onNaverAuthFailure() {
@@ -147,22 +157,32 @@ function NaverLayer({
   restaurants,
   lang,
   onSelect,
+  selectedId,
+  searchOverlay,
   userLocation,
   onPick,
   pick,
+  focusPoint,
   mapRef,
 }) {
   const container = useRef(null);
   const handlers = useRef(null);
   handlers.current = { onSelect, onPick };
   useEffect(() => {
+    const start = focusPoint || center;
     const map = new maps.Map(container.current, {
-      center: new maps.LatLng(center.lat, center.lng),
-      zoom: 14,
+      center: new maps.LatLng(start.lat, start.lng),
+      zoom: focusPoint ? 17 : 14,
       minZoom: 10,
       maxZoom: 19,
       mapDataControl: true,
     });
+    if (searchOverlay) {
+      map.fitBounds([
+        new maps.LatLng(bounds.south, bounds.west),
+        new maps.LatLng(bounds.north, bounds.east),
+      ], { top: 118, right: 18, bottom: 24, left: 18, maxZoom: 16 });
+    }
     mapRef.current = map;
     const click = maps.Event.addListener(map, "click", (ev) =>
       handlers.current.onPick?.({ lat: ev.coord.lat(), lng: ev.coord.lng() }),
@@ -172,7 +192,7 @@ function NaverLayer({
       map.destroy?.();
       mapRef.current = null;
     };
-  }, [maps, mapRef]);
+  }, [maps, mapRef, searchOverlay, focusPoint]);
   useEffect(() => {
     const markers = [],
       listeners = [];
@@ -184,10 +204,12 @@ function NaverLayer({
         title: name,
         icon: {
           content:
-            '<div class="itda-native-pin">' +
-            pinSvg.replace("COLOR", pinColor(r.color)) +
+            (r.id === selectedId
+              ? '<div class="itda-native-pin itda-selected-pin">'
+              : '<div class="itda-native-pin">') +
+            restaurantPin.html(r.color) +
             "</div>",
-          anchor: new maps.Point(14, 32),
+          anchor: new maps.Point(restaurantPin.size / 2, restaurantPin.size),
         },
       });
       listeners.push(
@@ -221,7 +243,7 @@ function NaverLayer({
       listeners.forEach((listener) => maps.Event.removeListener(listener));
       markers.forEach((marker) => marker.setMap(null));
     };
-  }, [maps, mapRef, restaurants, lang, userLocation, pick]);
+  }, [maps, mapRef, restaurants, lang, userLocation, pick, selectedId]);
   return <div ref={container} className="itda-native-map" />;
 }
 
@@ -229,10 +251,14 @@ export default function CampusMap({
   restaurants = [],
   lang = "ko",
   onSelect,
+  selectedId,
+  searchOverlay,
   userLocation,
   onLocate,
   pick,
   onPick,
+  focusPoint,
+  controls = true,
   naverKey,
 }) {
   const ko = lang === "ko";
@@ -307,17 +333,20 @@ export default function CampusMap({
             restaurants,
             lang,
             onSelect,
+            selectedId,
+            searchOverlay,
             onPick,
             pick,
+            focusPoint,
             userLocation,
-            pinHtml,
+            restaurantPin,
           }}
           mapRef={openMap}
           onSource={setSource}
         />
       ) : maps ? (
         <NaverLayer
-          {...{ maps, restaurants, lang, onSelect, userLocation, onPick, pick }}
+          {...{ maps, restaurants, lang, onSelect, selectedId, searchOverlay, userLocation, onPick, pick, focusPoint }}
           mapRef={native}
         />
       ) : (
@@ -352,7 +381,7 @@ export default function CampusMap({
               <i />
             </span>
           )}
-          <div className="itda-map-tools">
+          {controls && <div className="itda-map-tools">
             <div className="itda-map-zoom">
               <button
                 type="button"
@@ -378,7 +407,7 @@ export default function CampusMap({
                 <Icon name="locate" />
               </button>
             )}
-          </div>
+          </div>}
           {open && (
             <span className="itda-map-source">
               {source === "online"

@@ -1,31 +1,44 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
-import { X, Leaf, Fish, Egg, Milk, Beef, Ham, Utensils } from "lucide-react";
-import { tags } from "./domain";
+import React, { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronDown, X, Utensils, CircleAlert } from "lucide-react";
 import { photoUrl } from "./store";
 export const Context = React.createContext(null);
 export const useApp = () => useContext(Context);
-export const icons = [Ham, Beef, Leaf, Fish, Egg, Milk];
-export function Chip({ tag, selected, onClick, small = false }) {
-  const { idx } = useApp(),
-    I = icons[tags.indexOf(tag)],
-    style = { "--tone": tag.color, "--tint": tag.bg };
-  return onClick ? (
-    <button
-      type="button"
-      aria-pressed={selected}
-      className={"chip choice " + (selected ? "selected" : "")}
-      onClick={onClick}
-      style={style}
-    >
-      <I size={16} />
-      {tag.label[idx]}
-    </button>
-  ) : (
-    <span className={"chip " + (small ? "tiny" : "")} style={style}>
-      {!small && <I size={15} />}
-      {tag.label[idx]}
-    </span>
+export function FlowBar({ title, onBack }) {
+  const { back, t } = useApp();
+  return (
+    <header className="flowBar">
+      <button type="button" onClick={onBack || back} aria-label={t("뒤로", "Back")}>
+        <ChevronLeft size={26} strokeWidth={2} aria-hidden="true" />
+      </button>
+      <strong>{title}</strong>
+      <span aria-hidden="true" />
+    </header>
   );
+}
+export function ActionFooter({ children, className = "" }) {
+  return <div className={["flowActions", className].filter(Boolean).join(" ")}>{children}</div>;
+}
+export function PrimaryButton({ className = "", ...props }) {
+  return <button className={["primary", className].filter(Boolean).join(" ")} {...props} />;
+}
+export function SecondaryButton({ className = "", ...props }) {
+  return <button className={["secondary", className].filter(Boolean).join(" ")} {...props} />;
+}
+export function SelectField({ children, className = "", wrapperClassName = "", ...props }) {
+  return (
+    <div className={["selectField", wrapperClassName].filter(Boolean).join(" ")}>
+      <select className={className} {...props}>{children}</select>
+      <ChevronDown size={20} aria-hidden="true" />
+    </div>
+  );
+}
+export function formatDistance(meters, t) {
+  if (!Number.isFinite(meters))
+    return t("위치 정보 미제공", "Location unavailable");
+  return meters >= 1000
+    ? `${(meters / 1000).toFixed(1)} km`
+    : `${Math.round(meters)} m`;
 }
 export function Photo({ path, alt = "", className = "" }) {
   const [url, set] = useState("");
@@ -48,16 +61,40 @@ export function Photo({ path, alt = "", className = "" }) {
     </span>
   );
 }
-export function Dialog({ children, onClose, title, wide = false }) {
+export function FieldError({ id, children }) {
+  return (
+    <span id={id} className="fieldError" role="alert">
+      <CircleAlert size={14} aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+export function Label({ text, children, error, errorId }) {
+  const autoId = useId();
+  const id = children.props.id || autoId;
+  return (
+    <>
+      <div className="formlabel">
+        <label htmlFor={id}>{text}</label>
+        {React.cloneElement(children, { id })}
+      </div>
+      {error && <FieldError id={errorId}>{error}</FieldError>}
+    </>
+  );
+}
+export function Dialog({ children, footer, onClose, title, description, meta, layout = "screen" }) {
   const ref = useRef(null),
     close = useRef(onClose),
     { t } = useApp();
   close.current = onClose;
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    const app = document.getElementById("itda-campus-app");
     const prev = document.activeElement,
       overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    ref.current.focus();
+    panel.focus();
+    app?.setAttribute("inert", "");
     const handle = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -65,10 +102,10 @@ export function Dialog({ children, onClose, title, wide = false }) {
       }
       if (e.key === "Tab") {
         const els = [
-          ...ref.current.querySelectorAll(
-            'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]',
+          ...panel.querySelectorAll(
+            'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex]',
           ),
-        ].filter((el) => el.getClientRects().length);
+        ].filter((el) => el.tabIndex >= 0 && el.getClientRects().length);
         if (!els.length) {
           e.preventDefault();
           return;
@@ -76,7 +113,7 @@ export function Dialog({ children, onClose, title, wide = false }) {
         if (
           e.shiftKey &&
           (document.activeElement === els[0] ||
-            document.activeElement === ref.current)
+            document.activeElement === panel)
         ) {
           e.preventDefault();
           els.at(-1).focus();
@@ -90,37 +127,45 @@ export function Dialog({ children, onClose, title, wide = false }) {
     return () => {
       document.removeEventListener("keydown", handle);
       document.body.style.overflow = overflow;
-      if (prev?.isConnected) prev.focus();
+      app?.removeAttribute("inert");
+      if (prev?.isConnected) prev.focus({ preventScroll: true });
     };
   }, []);
-  return (
+  return createPortal(
     <div
-      className="scrim"
+      className={"scrim" + (layout === "explorer" ? " scrimExplorer" : layout === "confirm" ? " scrimConfirm" : "")}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          onClose();
+        }
       }}
     >
       <section
-        className={"dialog " + (wide ? "wide" : "")}
+        className="dialog"
         ref={ref}
         tabIndex="-1"
-        role="dialog"
+        role={layout === "confirm" ? "alertdialog" : "dialog"}
         aria-modal="true"
         aria-label={title}
       >
         <div className="dialogHead">
-          <strong>{title}</strong>
-          <button
-            className="iconbtn"
-            onClick={onClose}
-            aria-label={t("닫기", "Close")}
-          >
-            <X size={20} />
-          </button>
+          <div>
+            <h2>{title}</h2>
+            {description && <p className="dialogDescription">{description}</p>}
+            {meta}
+          </div>
+          {layout !== "confirm" && (
+            <button type="button" className="iconbtn" onClick={onClose} aria-label={t("닫기", "Close")}>
+              <X size={22} aria-hidden="true" />
+            </button>
+          )}
         </div>
-        {children}
+        <div className="dialogBody">{children}</div>
+        {footer && <ActionFooter className="dialogFooter">{footer}</ActionFooter>}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 export const notices = {

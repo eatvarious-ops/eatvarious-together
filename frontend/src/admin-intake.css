@@ -1,0 +1,312 @@
+.intakeScreen {
+  max-width: 660px;
+  min-height: 560px;
+}
+.intakeScreen.intakeWide {
+  max-width: 1180px;
+}
+.intakeHeading,
+.intakeSearchSection,
+.intakeSection {
+  padding: 14px var(--flow-padding);
+}
+.intakeHeading h1 {
+  color: var(--ink);
+  font-size: 1.5rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.intakeHeading p,
+.intakeNotice {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.intakeHeading p:last-child {
+  margin-top: 4px;
+}
+.intakeRegistrationNotice {
+  margin: 0 var(--flow-padding);
+}
+.intakeSearch {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--muted);
+}
+.intakeSearch:focus-within {
+  border-color: var(--green);
+}
+.intakeSearch input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 8px;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+}
+.intakeSearch button {
+  min-height: 44px;
+  padding: 4px 12px;
+  color: var(--green-dark);
+  font-weight: 700;
+}
+.intakeSearch :is(input, button):focus-visible {
+  outline-offset: -2px;
+}
+.intakeScreen .intakeList,
+.intakeScreen .intakeMenus {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.intakeScreen .intakeCandidate {
+  width: 100%;
+  align-items: center;
+  min-height: 56px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.intakeCandidate[aria-pressed="true"] {
+  background: #e8f6d8;
+  color: var(--green-dark);
+}
+.intakeCandidate span,
+.intakeCandidate strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.intakeSearchSection .textbtn {
+  min-height: 44px;
+  color: var(--green-dark);
+  margin-top: 4px;
+}
+.intakeSearchSection > small {
+  display: block;
+  margin-top: 6px;
+}
+.intakeForm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.intakeSection h2 {
+  margin-bottom: 8px;
+  font-size: 1.25rem;
+}
+.intakeSectionHead,
+.intakePhotoActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.intakeSectionHead h2 {
+  margin-bottom: 0;
+}
+.intakeSection .formlabel:last-child {
+  margin-bottom: 0;
+}
+.intakeSection .itda-map {
+  border-radius: var(--control-radius);
+}
+.intakeScreen .intakePhotoPicker,
+.intakePhotoActions,
+.intakeAddRow,
+.intakeScreen .intakeMarks {
+  margin-top: 10px;
+}
+.intakeScreen .intakeNotice,
+.intakeScreen .errorbanner {
+  margin-top: 8px;
+}
+.intakeNotice {
+  padding: 10px 12px;
+  border-radius: var(--control-radius);
+  background: var(--band);
+  overflow-wrap: anywhere;
+}
+.intakeScreen .intakeMenuRow {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 38px;
+  align-items: start;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.intakeMenuRow > input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 12px auto 0;
+  accent-color: var(--green-dark);
+}
+.intakeMenuFields {
+  display: grid;
+  gap: 6px;
+}
+.intakeMenuFields input,
+.intakeScreen .intakeGrid input,
+.intakeScreen .intakeGrid select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background-color: white;
+  color: var(--ink);
+}
+.intakeMenuFields input {
+  width: 100%;
+}
+.intakeScreen .intakeMenuRow .iconbtn {
+  min-height: 44px;
+}
+.intakeGridSection {
+  padding: 0 0 16px;
+}
+.intakeGridSection .intakeGridHint,
+.intakeGridSection .intakeMarks {
+  margin: 0 var(--flow-padding) 12px;
+}
+.intakeScreen .intakeGridWrap {
+  border-block: 1px solid var(--line);
+}
+.intakeScreen .intakeGrid {
+  min-width: 1020px;
+  background: white;
+}
+.intakeScreen .intakeGrid :is(th, td) {
+  padding: 8px 4px;
+}
+.intakeScreen .intakeGrid th:first-child {
+  width: 130px;
+  min-width: 130px;
+  padding-left: var(--flow-padding);
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-shadow: 1px 0 var(--line);
+}
+.intakeScreen .intakeGrid thead {
+  color: var(--muted);
+}
+.intakeScreen .intakeGrid .cell {
+  min-height: 44px;
+  min-width: 72px;
+  border-radius: var(--control-radius);
+  white-space: nowrap;
+}
+.intakeScreen .intakeGrid select {
+  min-width: 124px;
+  padding-right: 24px;
+}
+.intakeScreen .intakeGrid input {
+  min-width: 106px;
+}
+.intakeGrid select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.intakeDiff {
+  display: block;
+  margin-top: 3px;
+  color: var(--green-dark);
+}
+.intakeFooter {
+  margin-top: auto;
+}
+.intakeFooterSingle,
+.intakeFooter > :is(.intakeNotice, .errorbanner) {
+  grid-column: 1 / -1;
+}
+.intakeFooterSingle {
+  grid-template-columns: minmax(0, 1fr);
+}
+.intakeScreen .intakeFooter > p {
+  margin-top: 0;
+}
+@media (max-width: 720px) {
+  .intakeScreen,
+  .intakeScreen.intakeWide {
+    max-width: none;
+    min-height: calc(100dvh - 60px);
+  }
+  .intakeScreen .intakeGrid th:first-child {
+    width: 112px;
+    min-width: 112px;
+  }
+}
+@media (max-width: 720px) and (min-height: 420px) {
+  .intakeFooter {
+    position: sticky;
+    bottom: 0;
+    z-index: 7;
+  }
+  .intakeScreen :is(input, select, .intakeGridWrap) {
+    scroll-margin-bottom: 115px;
+  }
+}
+
+.intakeSearchSection > .formHint {
+  margin-bottom: 12px;
+}
+.intakeCandidate > span {
+  flex: 1;
+}
+.intakeCandidate .intakeRegistered {
+  flex: none;
+  font-weight: 700;
+}
+.intakeLocationStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.intakePhotoSection {
+  margin: 0 var(--flow-padding) 16px;
+  padding: 0 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.intakeSaved {
+  display: block;
+  color: var(--green-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.intakeRetry {
+  min-height: 44px;
+  color: var(--green-dark);
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.intakeScreen .intakeGrid select.cell {
+  width: 104px;
+  min-width: 104px;
+  padding-right: 23px;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.intakeScreen .intakeGrid select.cell.changed {
+  border-color: var(--green);
+}
+.intakeScreen .intakeGrid select.cell.hinted {
+  border-style: dashed;
+}
+
+.intakeFullAction {
+  grid-column: 1 / -1;
+}
+.intakeIngredientSelect > svg {
+  width: 16px;
+  right: 9px;
+}
