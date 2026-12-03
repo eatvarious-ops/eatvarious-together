@@ -74,12 +74,15 @@ function ReportFacts({ rows }) {
     </dl>
   );
 }
-function Comparison({ report, entries, target, canSelect, selected, required, toggle, busy, location }) {
+function Comparison({ report, entries, target, canSelect, selected, required, toggle, busy, location, reviewingRestaurant }) {
   const { t, idx, lang } = useApp();
-  const visibleEntries = location ? [
-    ...entries.filter(([key]) => key !== "lat" && key !== "lng"),
-    ["location", location],
-  ] : entries;
+  const missingAddress = reviewingRestaurant && !report.changes?.address;
+  const visibleEntries = entries.filter(([key]) =>
+    !((location || reviewingRestaurant) && (key === "lat" || key === "lng")) &&
+    !(missingAddress && key === "address"),
+  );
+  if (location) visibleEntries.push(["location", location]);
+  const addressLabel = t("주소", "Address");
   const fmt = (key, value) => fields.includes(key) ? states[value || "unknown"]?.[idx] || "—" : String(value ?? "") || "—";
   return (
     <section className="reportSheetSection" aria-labelledby="report-changes">
@@ -95,6 +98,14 @@ function Comparison({ report, entries, target, canSelect, selected, required, to
           </tr>
         </thead>
         <tbody>
+          {missingAddress && (
+            <tr>
+              <th scope="row">{addressLabel}</th>
+              <td>—</td>
+              <td>—</td>
+              <td>{t("입력된 주소 없음", "No address provided")}</td>
+            </tr>
+          )}
           {visibleEntries.map(([key, value]) => {
             if (key === "location") {
               const [state, mark] = outcome(report, "lat", t);
@@ -107,7 +118,7 @@ function Comparison({ report, entries, target, canSelect, selected, required, to
                 </tr>
               );
             }
-            const label = labels[key]?.[idx] || key;
+            const label = reviewingRestaurant && key === "address" ? addressLabel : labels[key]?.[idx] || key;
             const current = target && currentField(target, key);
             const [state, mark] = outcome(report, key, t);
             const locked = required.includes(key);
@@ -175,6 +186,7 @@ export function ReportSheet({ report: r, admin, close }) {
   const menu = r.mid && db.menus.find((row) => row.id === r.mid && !row.hidden);
   const target = r.mid ? menu : restaurant;
   const entries = Object.entries(r.changes || {});
+  const reviewingRestaurant = admin && r.type === "restaurant";
   const lat = r.changes?.lat;
   const lng = r.changes?.lng;
   const location = React.useMemo(() => r.type === "restaurant" && Number.isFinite(lat) && Number.isFinite(lng)
@@ -348,9 +360,9 @@ export function ReportSheet({ report: r, admin, close }) {
               ...(r.mid ? [[t("메뉴", "Menu item"), subject.title]] : []),
             ]} />
           </section>
-          {entries.length > 0 && (
+          {(entries.length > 0 || reviewingRestaurant) && (
             <Comparison report={r} entries={entries} target={target} canSelect={canReview && !unconfirmed}
-              selected={selected} required={required} busy={busy} location={location}
+              selected={selected} required={required} busy={busy} location={location} reviewingRestaurant={reviewingRestaurant}
               toggle={(key) => setSelection((keys) => keys.includes(key) ? keys.filter((value) => value !== key) : [...keys, key])} />
           )}
           {(r.mid || r.method || r.memo || r.photo) && (

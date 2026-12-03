@@ -54,15 +54,17 @@ await click(btn('식재료 조건 선택'));await click(btn('초기화'));await 
 await click(d.querySelector('.itda-map-pin[aria-label="초록한끼"]'));
 const restaurant = d.querySelector('.result[aria-current=true]');
 assert.match(restaurant.textContent,/초록한끼/);
-await click(restaurant);await click(btn('메뉴 추가'));await click(btn('학생 회원가입'));
+await click(restaurant);await click(btn('메뉴 추가'));await click(btn('회원가입'));
 const form=()=>within(d.querySelector('.accountPane form'));
 const fill=(index,value)=>fireEvent.change(d.querySelectorAll('.accountPane input')[index],{target:{value}});
 const submit=async name=>{await click(form().getByRole('button',{name,exact:true}));};
+assert.ok(form().getByRole('heading',{name:'회원가입',exact:true}));
 fill(0,'student');fill(1,'fixture-student');fill(2,'typo');await submit('가입하기');assert.match(d.body.textContent,/일치하지 않아요/);
 assert.equal(d.querySelector('.accountPane input[aria-invalid=true]').autocomplete,'new-password');
 await click(btn('비밀번호 표시'));assert.equal(d.querySelectorAll('.accountPane input')[1].type,'text');
 await click(btn('비밀번호 숨기기'));assert.equal(d.querySelectorAll('.accountPane input')[1].type,'password');
-fill(2,'fixture-student');await submit('가입하기');assert.match(d.body.textContent,/가입이 완료됐어요/);
+fill(2,'fixture-student');await submit('가입하기');
+assert.equal(form().getByRole('status').textContent,'계정이 만들어졌어요. 비밀번호를 입력해 로그인하세요.');
 fill(1,'fixture-wrong');await submit('로그인');assert.match(d.body.textContent,/아이디 또는 비밀번호를 확인/);
 await click(btn('운영진 로그인'));
 fill(1,'fixture-student');await submit('로그인');
@@ -142,6 +144,33 @@ assert.deepEqual([pork, beef, chicken, other], ['unknown', 'yes', 'yes', 'unknow
 assert.equal(db.reports.at(-1).memo, '실패 후에도 유지되는 메모');
 assert.equal(db.reports.at(-1).status,'approved');
 await closeReport();
+const restaurantReports = [
+  { ko:'주소 확인 식당', address:'관악로 1 63동', lat:37.459269, lng:126.950551 },
+  { ko:'기존 식당 제보', lat:37.46, lng:126.95 },
+];
+for (const [index, changes] of restaurantReports.entries()) {
+  const id = `restaurant-review-${index}`;
+  db.reports.push({id, rid:id, type:'restaurant', title:changes.ko, changes,
+    uid:original.uid, author:original.author, status:'pending', created_at:original.created_at});
+}
+fireEvent(w,new w.Event('storage'));
+for (const changes of restaurantReports) {
+  await openReport(changes.ko);
+  const table = within(dialog().getByRole('table'));
+  assert.ok(table.getByText(changes.address || '입력된 주소 없음'));
+  assert.doesNotMatch(dialog().getByRole('table').textContent,/위도|경도|37\.45|126\.95/);
+  if (changes.address) {
+    const address = table.getByRole('checkbox',{name:'주소'});
+    if (!address.checked) await click(address);
+  }
+  await click(btn('선택 항목 승인'));
+  await wait(()=>outcome('location')==='applied');
+  const saved = db.restaurants.find(row=>row.ko===changes.ko);
+  assert.equal(saved.lat,changes.lat);
+  assert.equal(saved.lng,changes.lng);
+  assert.equal(saved.address,changes.address);
+  await closeReport();
+}
 const menu=db.menus.at(-1);
 const base={uid:original.uid, author:original.author, rid:menu.rid, mid:menu.id,
   type:'edit', created_at:'2026-12-02T00:00:00Z', status:'pending'};

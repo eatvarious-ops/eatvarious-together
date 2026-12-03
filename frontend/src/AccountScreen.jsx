@@ -38,7 +38,7 @@ export default function AccountScreen({ signup, onSwitch, onSuccess, loginContex
   }, []);
 
   const registering = signup && !created;
-  const title = registering ? t("학생 회원가입", "Create a student account") : t("로그인", "Sign in");
+  const title = registering ? t("회원가입", "Create an account") : t("로그인", "Sign in");
   const messages = {
     username: t("아이디를 입력해 주세요. 영문·숫자·밑줄 3~32자이며 첫 글자는 영문 또는 숫자예요.",
       "Enter a username of 3–32 letters, numbers or underscores, starting with a letter or number."),
@@ -112,7 +112,8 @@ export default function AccountScreen({ signup, onSwitch, onSuccess, loginContex
         {created && (
           <p className="accountCreated" role="status">
             <CircleCheck size={18} aria-hidden="true" />
-            {t("가입이 완료됐어요. 로그인해 주세요.", "Your account is ready. Please sign in.")}
+            {t("계정이 만들어졌어요. 비밀번호를 입력해 로그인하세요.",
+              "Account created. Enter your password to sign in.")}
           </p>
         )}
         {!registering && (
@@ -185,7 +186,7 @@ export default function AccountScreen({ signup, onSwitch, onSuccess, loginContex
           <div className="accountSignupLink">
             <span>{t("계정이 없나요?", "Need an account?")}</span>
             <button type="button" disabled={busy} onClick={() => onSwitch(true)}>
-              {t("학생 회원가입", "Student sign-up")}
+              {t("회원가입", "Create an account")}
             </button>
           </div>
         )}
