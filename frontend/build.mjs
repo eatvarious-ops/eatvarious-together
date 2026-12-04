@@ -20,10 +20,13 @@ const js = bundle.outputFiles.find((f) => f.path.endsWith(".js")).text;
 // ITDA_NAVER_CLIENT_ID to override. `--no-naver` builds without it (offline
 // tests exercise the OpenStreetMap fallback, which needs no network).
 const NAVER_PUBLIC_CLIENT_ID = "vhkb2gac8j";
+// Vercel preview hosts need their own NAVER authorization. Use the campus
+// fallback map there unless a client ID for the preview is configured.
+const defaultNaverKey = process.env.VERCEL_ENV === "preview" ? "" : NAVER_PUBLIC_CLIENT_ID;
 const config = {
   naverKey: process.argv.includes("--no-naver")
     ? ""
-    : process.env.ITDA_NAVER_CLIENT_ID || NAVER_PUBLIC_CLIENT_ID,
+    : process.env.ITDA_NAVER_CLIENT_ID || defaultNaverKey,
   supabaseUrl: process.env.ITDA_SUPABASE_URL || "",
   supabaseAnonKey: process.env.ITDA_SUPABASE_PUBLIC_KEY || "",
 };
