@@ -1,6 +1,5 @@
-// INP-10: reviewers look up a campus restaurant by name through NAVER local
-// search. The Client Secret stays on the server; only campus results return.
-import { inCampus, reply, requireAdmin, cors } from "../_shared/admin.ts";
+// INP-08 and INP-10 use the same campus-only NAVER place search.
+import { inCampus, reply, getAuthenticatedUser, cors } from "../_shared/admin.ts";
 
 const DEFAULT_ENDPOINT = "https://naverapihub.apigw.ntruss.com/search/v1/local";
 
@@ -33,14 +32,18 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return reply(405, { code: "method" });
   try {
-    const denied = await requireAdmin(req);
-    if (denied) return denied;
+    const user = await getAuthenticatedUser(req);
+    if (user instanceof Response) return user;
+    const { role, provider, providers } = user.app_metadata ?? {};
+    const reporter = provider === "google" || (Array.isArray(providers) && providers.includes("google")) ||
+      (provider === "email" && role === "student");
+    if (role !== "admin" && !reporter) return reply(403, { code: "report_account_required" });
     const body = await req.json().catch(() => null);
     const name = typeof body?.query === "string" ? body.query.replace(/\s+/g, " ").trim() : "";
     if (!name || name.length > 60) return reply(400, { code: "invalid_query" });
     const id = Deno.env.get("NAVER_SEARCH_CLIENT_ID"), secret = Deno.env.get("NAVER_SEARCH_CLIENT_SECRET");
     if (!id || !secret) return reply(503, { code: "search_not_configured" });
-    const query = /서울대/.test(name) ? name : "서울대 " + name;
+    const query = /서울대|관악로\s*1(?:\s|$)/.test(name) ? name : "서울대 " + name;
     const endpoint = new URL(Deno.env.get("NAVER_SEARCH_ENDPOINT") || DEFAULT_ENDPOINT);
     endpoint.searchParams.set("query", query);
     endpoint.searchParams.set("display", "5");

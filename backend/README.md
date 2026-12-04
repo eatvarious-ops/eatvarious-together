@@ -18,11 +18,11 @@ Supabase 개발 프로젝트에서는 `setup.sql`을 사용한다. 앱은 아이
 
 운영진 등록은 새 테이블이나 권한을 만들지 않는다. 운영진 계정이 일반 제보와 같은 `reports`를 넣고 곧바로 `review_report`로 승인한다. 그래서 학내 범위·50m 중복·같은 메뉴명·확인 방법 검증이 그대로 적용되고, 제보 기록에 작성자와 처리자가 함께 남는다. 공식 자료 링크 같은 근거는 제보의 `memo`에 남긴다.
 
-함수 두 개는 호출자의 로그인 토큰을 Supabase Auth로 확인해 `app_metadata.role`이 `admin`일 때만 동작한다. 아무것도 저장하지 않고 후보만 돌려준다.
+두 함수는 Supabase Auth에서 호출자의 로그인 토큰을 확인하고 후보만 반환한다. 위치 검색은 제보 가능한 일반 계정과 운영진이 사용할 수 있고, 메뉴판 추출은 운영진 전용이다.
 
 | 함수 | 입력 → 출력 | 필요한 비밀값 |
 | --- | --- | --- |
-| `itda-place-search` | `{query}` → 학내 범위 안의 후보 `{ko,address,phone,category,lat,lng}` 최대 5개와 제외된 개수. 검색어에 '서울대'가 없으면 앞에 붙인다. | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` (NAVER Cloud API HUB 지역 검색). 다른 주소를 쓰려면 `NAVER_SEARCH_ENDPOINT` |
+| `itda-place-search` | `{query}` → NAVER가 반환한 학내 장소 후보 `{ko,address,phone,category,lat,lng}` 최대 5개와 제외된 개수. 서울대나 관악로 1이 적혀 있지 않은 검색어에는 ‘서울대’를 앞에 붙인다. | `NAVER_SEARCH_CLIENT_ID`, `NAVER_SEARCH_CLIENT_SECRET` (NAVER Cloud API HUB 지역 검색). 다른 주소를 쓰려면 `NAVER_SEARCH_ENDPOINT` |
 | `itda-menu-extract` | `{images:[{mediaType,data(base64)}]}` 최대 5장·장당 5MB → 사진에 인쇄된 메뉴명 `{ko,en}`과 원산지·알레르기 표시 `{ingredient,menus,text}` | `OPENAI_API_KEY` (OpenAI Responses API, 이미지 입력과 Structured Outputs). 모델은 기본 `gpt-5.4`이고 `ITDA_MENU_MODEL`로 바꿀 수 있다 |
 
 메뉴 추출은 인쇄된 글자만 읽고, 메뉴명이나 음식 사진으로 식재료를 추측하지 않도록 지시한다. 표시 결과는 운영진 화면에서 '포함' 제안으로만 쓰며 저장 전에 운영진이 확인한다.

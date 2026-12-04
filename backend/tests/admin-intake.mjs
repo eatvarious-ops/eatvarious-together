@@ -12,14 +12,20 @@ const place = await import("../supabase/functions/itda-place-search/index.ts");
 const menu = await import("../supabase/functions/itda-menu-extract/index.ts");
 const [placeSearch, menuExtract] = handlers;
 
-const roles = { "admin-token": "admin", "student-token": "student" };
+const accounts = {
+  "admin-token": { role: "admin", provider: "email" },
+  "student-token": { role: "student", provider: "email" },
+  "google-token": { provider: "google" },
+  "unregistered-token": { provider: "email" },
+  "anonymous-token": { provider: "google" },
+};
 let naverItems = [], modelInput = null, lastNaver = null, lastModel = null;
 globalThis.fetch = async (url, options = {}) => {
   const u = new URL(url);
   if (u.pathname === "/auth/v1/user") {
     const token = options.headers.Authorization.replace("Bearer ", "");
-    if (!roles[token]) return Response.json({}, { status: 401 });
-    return Response.json({ id: token, app_metadata: { role: roles[token] } });
+    if (!accounts[token]) return Response.json({}, { status: 401 });
+    return Response.json({ id: token, is_anonymous: token === "anonymous-token", app_metadata: accounts[token] });
   }
   if (u.host === "naverapihub.apigw.ntruss.com") {
     lastNaver = { url: u, headers: options.headers };
@@ -42,9 +48,13 @@ const call = (handler, token, body) => handler(new Request("https://project.exam
   body: JSON.stringify(body),
 }));
 
-// Access control: anonymous, students and unknown tokens are refused before any API call.
+// Place search requires a reporting account. Menu extraction stays admin-only.
 assert.equal((await call(placeSearch, null, { query: "파리바게뜨" })).status, 401);
-assert.equal((await call(placeSearch, "student-token", { query: "파리바게뜨" })).status, 403);
+assert.equal((await call(placeSearch, "bogus", { query: "파리바게뜨" })).status, 401);
+assert.equal((await call(placeSearch, "anonymous-token", { query: "파리바게뜨" })).status, 401);
+assert.equal((await call(placeSearch, "unregistered-token", { query: "파리바게뜨" })).status, 403);
+assert.equal((await call(menuExtract, "student-token", { images: [] })).status, 403);
+assert.equal((await call(menuExtract, "google-token", { images: [] })).status, 403);
 assert.equal((await call(menuExtract, "bogus", { images: [] })).status, 401);
 assert.equal(lastNaver, null);
 assert.equal((await placeSearch(new Request("https://x/fn", { method: "OPTIONS" }))).status, 200);
@@ -69,6 +79,16 @@ assert.equal(out.candidates[0].lng, 126.95225);
 assert.equal(out.candidates[1].address, "서울 관악구 관악로 1 301동");
 await call(placeSearch, "admin-token", { query: "서울대 학생회관" });
 assert.equal(lastNaver.url.searchParams.get("query"), "서울대 학생회관");
+for (const token of ["student-token", "google-token"]) {
+  const location = await call(placeSearch, token, { query: "220동" });
+  assert.equal(location.status, 200);
+  assert.equal(lastNaver.url.searchParams.get("query"), "서울대 220동");
+  const result = await location.json();
+  assert.equal(result.excluded, 1);
+  assert.deepEqual(result.candidates.map(({ko}) => ko), ["파리바게뜨 서울대점", "학내 카페 & 빵"]);
+}
+assert.equal((await call(placeSearch, "student-token", { query: " 서울 관악구  관악로 1 301동 " })).status, 200);
+assert.equal(lastNaver.url.searchParams.get("query"), "서울 관악구 관악로 1 301동");
 assert.equal((await call(placeSearch, "admin-token", { query: " " })).status, 400);
 assert.equal(place.toCandidate({ title: "x", mapx: "abc", mapy: "1" }).lng, NaN);
 
@@ -110,4 +130,4 @@ modelInput = { menus: [], marks: [] };
 assert.equal((await (await call(menuExtract, "admin-token", { images: [img] })).json()).code, "no_menus");
 assert.deepEqual(menu.sanitize(null), { menus: [], marks: [] });
 
-console.log("PASS reviewer-only place search with campus filter, and menu extraction with printed-label marks");
+console.log("PASS signed-in campus location search and reviewer-only menu extraction");
