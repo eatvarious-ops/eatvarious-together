@@ -233,16 +233,18 @@ function App() {
   async function logout() {
     try {
       await signOut();
-      setReceipt(null);
-      setUser(null);
-      go(rootRoute);
     } catch {
       toast(
         t(
-          "로그아웃에 실패했습니다. 다시 시도해 주세요.",
-          "Sign-out failed. Please try again.",
+          "이 브라우저에서 로그아웃했어요. 서버에서 세션 종료를 확인하지 못했어요.",
+          "You’re signed out in this browser. The server couldn’t confirm the session ended.",
         ),
       );
+    } finally {
+      // Supabase clears the local session before requesting server-side revocation.
+      setReceipt(null);
+      setUser(null);
+      go(rootRoute);
     }
   }
   const locate = () => {
