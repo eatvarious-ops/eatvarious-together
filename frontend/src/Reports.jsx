@@ -91,6 +91,7 @@ export default function Reports() {
                       <span>{types[r.type]?.[idx]}</span> · <time dateTime={r.created_at}>{formatReportDate(r.created_at, idx, true)}</time>
                       {r.mid && subject.restaurant ? " · " + subject.restaurant : ""}
                     </small>
+                    {admin && <small>{t("제보자", "Reported by")} · {r.author || t("정보 없음", "Information unavailable")}</small>}
                     {!admin && r.status === "rejected" && r.reason && (
                       <small className="reportRejectionPreview">
                         {t("반려 사유", "Rejection reason")} · {rejectionReason(r.reason, idx)}
