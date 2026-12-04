@@ -255,6 +255,7 @@ export default function CampusMap({
   searchOverlay,
   userLocation,
   onLocate,
+  onLoadError,
   pick,
   onPick,
   focusPoint,
@@ -262,6 +263,7 @@ export default function CampusMap({
   naverKey,
 }) {
   const ko = lang === "ko";
+  const loadError = ko ? "지도 정보를 불러오는 데 실패했습니다." : "Could not load the map.";
   const sdkKey = location.protocol === "file:" ? "" : naverKey;
   const native = useRef(null),
     openMap = useRef(null),
@@ -294,6 +296,9 @@ export default function CampusMap({
       window.removeEventListener("itda:naver-auth-failed", rejectMap);
     };
   }, [sdkKey]);
+  useEffect(() => {
+    if (apiError && !fallback) onLoadError?.(loadError);
+  }, [apiError, fallback, loadError, onLoadError]);
   function centerOn(point) {
     if (native.current && maps)
       native.current.panTo(new maps.LatLng(point.lat, point.lng));
@@ -353,9 +358,7 @@ export default function CampusMap({
         <div className="itda-map-status" role="status">
           {apiError ? (
             <>
-              {ko
-                ? "지도 정보를 불러오는 데 실패했습니다."
-                : "Could not load the map."}
+              {loadError}
               <button type="button" onClick={() => setFallback(true)}>
                 {ko ? "OpenStreetMap 열기" : "Open OpenStreetMap"}
               </button>

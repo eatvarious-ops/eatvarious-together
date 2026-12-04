@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronRight, FilePenLine, Flag, ImagePlus, ListPlus, Pencil, Plus } from "lucide-react";
-import { FlowBar, formatDistance, useApp, PrimaryButton, SecondaryButton, ActionFooter, Photo } from "./common";
+import { FlowBar, formatDistance, useApp, PrimaryButton, SecondaryButton, ActionFooter, LookupFailure, Photo } from "./common";
 import { distance, fields, ingredients, matches, methods, name, origin, states, tagList } from "./domain";
 
 function CheckedDate({ date }) {
@@ -77,7 +77,8 @@ function MenuInfo({ menu }) {
 }
 
 function RestaurantMenus({ restaurant }) {
-  const { db, idx, lang, t, selected, go, user } = useApp();
+  const { db, failures, idx, lang, t, selected, go, user } = useApp();
+  const menusFailed = failures.includes("menus");
   const rows = db.menus
     .filter((menu) => menu.rid === restaurant.id && !menu.hidden)
     .map((menu) => ({
@@ -92,10 +93,12 @@ function RestaurantMenus({ restaurant }) {
   return (
     <>
       <section className="catalogDetailSection" aria-labelledby="restaurant-menus">
-        <h2 id="restaurant-menus">{t("전체 메뉴", "Full menu")}{" "}
-          <span>{t(`${rows.length}개`, String(rows.length))}</span>
+        <h2 id="restaurant-menus">{t("전체 메뉴", "Full menu")}
+          {!menusFailed && <>{" "}<span>{t(`${rows.length}개`, String(rows.length))}</span></>}
         </h2>
-        {rows.length ? (
+        {menusFailed ? (
+          <LookupFailure>{t("메뉴 목록을 불러오는 데 실패했습니다.", "Could not load the menu list.")}</LookupFailure>
+        ) : rows.length ? (
           <ul className="catalogMenuList">
             {rows.map(({ menu, menuTags, matched }) => (
               <li key={menu.id}>
@@ -161,8 +164,9 @@ function RestaurantMenus({ restaurant }) {
 }
 
 export default function CatalogDetail() {
-  const { route, db, idx, t, lang, auth, userLocation } = useApp();
+  const { route, db, failures, idx, t, lang, auth, userLocation } = useApp();
   const isMenu = route.page === "menu";
+  const loadFailed = failures.includes("restaurants") || (isMenu && failures.includes("menus"));
   const menu = isMenu ? db.menus.find((row) => row.id === route.id && !row.hidden) : null;
   const restaurant = db.restaurants.find(
     (row) => row.id === (isMenu ? menu?.rid : route.id) && !row.hidden,
@@ -179,7 +183,13 @@ export default function CatalogDetail() {
   return (
     <main className="catalogDetail" aria-label={title}>
       <FlowBar title={title} />
-      {restaurant && entity ? (
+      {loadFailed ? (
+        <div className="flowBody catalogDetailSection">
+          <LookupFailure>{isMenu
+            ? t("식재료 정보를 불러오는 데 실패했습니다.", "Could not load ingredient information.")
+            : t("식당 정보를 불러오는 데 실패했습니다.", "Could not load restaurant information.")}</LookupFailure>
+        </div>
+      ) : restaurant && entity ? (
         <>
           <div className="flowBody">
             <div className="catalogDetailIntro">

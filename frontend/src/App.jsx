@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { remote, fromSession, signOut, readDb, takeGoogleCallback, finishGoogleSignIn } from "./store";
-import { Context } from "./common";
+import { Context, LookupFailure } from "./common";
 import { name } from "./domain";
 import Reports from "./Reports";
 import { ReportForm, ReportReceipt } from "./Contribution";
@@ -115,8 +115,9 @@ function App() {
   const [route, setRoute] = useState(routeFromHash),
     [user, setUser] = useState(null),
     [ready, setReady] = useState(!remote),
-    [db, setDb] = useState(null),
-    [error, setError] = useState(false),
+    [{ db, failures, hasCompleteSnapshot }, setSnapshot] = useState({
+      db: null, failures: [], hasCompleteSnapshot: false,
+    }),
     [notice, setNotice] = useState(""),
     [googleError, setGoogleError] = useState(false),
     [receipt, setReceipt] = useState(null),
@@ -144,22 +145,36 @@ function App() {
   const refresh = useCallback(async () => {
     const n = ++seq.current;
     try {
-      const data = await readDb();
-      if (n === seq.current) {
-        setDb(data);
-        setError(false);
-      }
-      return data;
+      const snapshot = await readDb();
+      if (n === seq.current) setSnapshot((previous) => ({
+        failures: snapshot.failures,
+        hasCompleteSnapshot: previous.hasCompleteSnapshot || !snapshot.failures.length,
+        db: {
+          // Existing forms can keep their fetched catalog and draft while a refresh fails.
+          restaurants: snapshot.failures.includes("restaurants") && previous.db
+            ? previous.db.restaurants : snapshot.db.restaurants,
+          menus: snapshot.failures.includes("menus") && previous.db
+            ? previous.db.menus : snapshot.db.menus,
+          reports: snapshot.db.reports,
+        },
+      }));
+      // Submission and review checks still require a complete snapshot.
+      return snapshot.failures.length ? null : snapshot.db;
     } catch {
-      if (n === seq.current) setError(true);
+      if (n === seq.current) setSnapshot((previous) => ({
+        db: previous.db || { restaurants: [], menus: [], reports: [] },
+        failures: ["restaurants", "menus", "reports"],
+        hasCompleteSnapshot: previous.hasCompleteSnapshot,
+      }));
       return null;
     }
   }, []);
-  const toast = (s) => {
+  const toast = useCallback((s) => {
     clearTimeout(timer.current);
     setNotice(s);
     timer.current = setTimeout(() => setNotice(""), 4500);
-  };
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = t("잇다 · 캠퍼스 식당 지도", "Itda · Campus dining map");
@@ -318,6 +333,7 @@ function App() {
     back,
     user,
     db,
+    failures,
     refresh,
     auth,
     logout,
@@ -331,6 +347,12 @@ function App() {
   const page = route.page || "home",
     inAccount = ["my", "admin"].includes(page);
   const topLevel = page === "home" || inAccount;
+  const fullDataPage = page === "form" || intakePages.includes(page);
+  const reportsFailed = failures.includes("reports");
+  const showReadError = inAccount || page === "submitted"
+    ? reportsFailed
+    : fullDataPage && failures.length > 0;
+  const blockForm = showReadError && !hasCompleteSnapshot;
   const next = loginDestination(route.next);
   const target = next.mid
     ? db?.menus.find((menu) => menu.id === next.mid && menu.rid === next.rid && !menu.hidden)
@@ -404,13 +426,12 @@ function App() {
             {t("Google 로그인을 완료하지 못했어요. 다시 시도해 주세요.", "Google sign-in was not completed. Please try again.")}
           </div>
         )}
-        {error && (
-          <div className="errorbanner">
-            {inAccount
-              ? t("제보 목록을 불러오는 데 실패했습니다.", "Could not load the reports.")
-              : t("목록을 불러오는 데 실패했습니다.", "Could not load the list.")}{" "}
-            <button onClick={refresh}>{t("다시 시도", "Retry")}</button>
-          </div>
+        {showReadError && (
+          <LookupFailure>
+            {reportsFailed
+              ? t("제보 목록을 불러오는 데 실패했습니다. 다시 시도해 주세요.", "Could not load the reports. Please try again.")
+              : t("목록을 불러오는 데 실패했습니다.", "Could not load the list.")}
+          </LookupFailure>
         )}
         {["login", "signup"].includes(page) ? (
           <AccountScreen
@@ -422,7 +443,7 @@ function App() {
             }
             onSuccess={finishLogin}
           />
-        ) : !db && !error ? (
+        ) : !db ? (
           <main className="main">{t("불러오는 중…", "Loading…")}</main>
         ) : (
           db && (
@@ -433,7 +454,7 @@ function App() {
               {["restaurant", "menu"].includes(page) && (
                 <CatalogDetail key={page + route.id} />
               )}
-              {page === "form" &&
+              {page === "form" && !blockForm &&
                 (user ? (
                   <ReportForm key={JSON.stringify(route)} onSubmitted={finishReport} />
                 ) : (
@@ -448,10 +469,10 @@ function App() {
               {page === "submitted" && (
                 <ReportReceipt report={submittedReport} />
               )}
-              {inAccount && <Reports key={page} />}
-              {user?.admin && page === "intake-restaurant" && <RestaurantIntake />}
-              {user?.admin && page === "intake-menus" && <MenuIntake key={route.rid + (route.input || "")} />}
-              {user?.admin && page === "intake-ingredients" && <IngredientIntake key={route.rid} />}
+              {inAccount && !reportsFailed && <Reports key={page} />}
+              {user?.admin && !blockForm && page === "intake-restaurant" && <RestaurantIntake />}
+              {user?.admin && !blockForm && page === "intake-menus" && <MenuIntake key={route.rid + (route.input || "")} />}
+              {user?.admin && !blockForm && page === "intake-ingredients" && <IngredientIntake key={route.rid} />}
             </>
           )
         )}

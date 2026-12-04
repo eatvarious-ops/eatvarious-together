@@ -176,16 +176,20 @@ async function readTable(table, columns, visibleOnly) {
   }
 }
 export async function readDb() {
-  if (!remote) return localDb();
-  const [rs, ms, reports] = await Promise.all([
-    readTable("restaurants", "id,data", true),
-    readTable("menus", "id,data", true),
-    readTable("reports", "*", false),
-  ]);
+  if (!remote) return { db: localDb(), failures: [] };
+  const catalogRows = (rows) => rows.map((row) => ({ ...row.data, id: row.id }));
+  const reads = {
+    restaurants: readTable("restaurants", "id,data", true).then(catalogRows),
+    menus: readTable("menus", "id,data", true).then(catalogRows),
+    reports: readTable("reports", "*", false),
+  };
+  const tables = Object.keys(reads);
+  const results = await Promise.allSettled(Object.values(reads));
   return {
-    restaurants: rs.map((r) => ({ ...r.data, id: r.id })),
-    menus: ms.map((r) => ({ ...r.data, id: r.id })),
-    reports,
+    db: Object.fromEntries(tables.map((table, i) => [table,
+      results[i].status === "fulfilled" ? results[i].value : [],
+    ])),
+    failures: tables.filter((_, i) => results[i].status === "rejected"),
   };
 }
 export async function uploadPhoto(file, user) {

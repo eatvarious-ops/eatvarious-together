@@ -25,6 +25,14 @@ export function PrimaryButton({ className = "", ...props }) {
 export function SecondaryButton({ className = "", ...props }) {
   return <button className={["secondary", className].filter(Boolean).join(" ")} {...props} />;
 }
+export function LookupFailure({ children }) {
+  const { refresh, t } = useApp();
+  return (
+    <div className="errorbanner" role="alert">
+      {children}{" "}<button type="button" onClick={refresh}>{t("다시 시도", "Retry")}</button>
+    </div>
+  );
+}
 export function SelectField({ children, className = "", wrapperClassName = "", ...props }) {
   return (
     <div className={["selectField", wrapperClassName].filter(Boolean).join(" ")}>
