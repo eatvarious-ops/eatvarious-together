@@ -192,6 +192,34 @@ export async function readDb() {
     failures: tables.filter((_, i) => results[i].status === "rejected"),
   };
 }
+export function watchCatalogChanges(refresh) {
+  let active = true;
+  let pending = null;
+  function scheduleRefresh() {
+    if (!active || pending !== null) return;
+    pending = setTimeout(() => {
+      pending = null;
+      void refresh();
+    }, 100);
+  }
+
+  const channel = remote.channel("catalog-approvals", {
+    config: { postgres_changes_options: { wait: true } },
+  })
+    .on("postgres_changes", {
+      event: "UPDATE", schema: "public", table: "catalog_revision",
+    }, scheduleRefresh)
+    .subscribe((status) => {
+      // Refresh on join and rejoin to cover changes while the connection was unavailable.
+      if (status === "SUBSCRIBED") scheduleRefresh();
+    });
+
+  return () => {
+    active = false;
+    clearTimeout(pending);
+    void remote.removeChannel(channel);
+  };
+}
 export async function uploadPhoto(file, user) {
   if (!file) return "";
   if (

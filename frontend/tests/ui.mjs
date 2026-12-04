@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {catalog,mockFetch} from './account-api.mjs';
+import { FixtureRealtimeSocket } from './realtime-socket.mjs';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {within,fireEvent} from '@testing-library/dom';
 const errors=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));vc.on('error',e=>errors.push(String(e)));
@@ -43,9 +44,9 @@ async function fetchWithReportFailures(input, init) {
   return mockFetch(input, init);
 }
 const html=fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8').replace(/window\.ITDA_CONFIG=[^<]+/, 'window.ITDA_CONFIG={"supabaseUrl":"https://itda-test.supabase.co","supabaseAnonKey":"test-public"}');
-function render(url, {local = {}, session = {}, console = vc} = {}) {
+function render(url, {local = {}, session = {}, console = vc, socket = FixtureRealtimeSocket} = {}) {
  return new JSDOM(html,{url,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){
- Object.assign(w,{structuredClone,ResizeObserver:class {observe(){}disconnect(){}},scrollTo:()=>{},TextDecoder,TextEncoder,Response,Request,Headers,fetch:fetchWithReportFailures,WebSocket});
+ Object.assign(w,{structuredClone,ResizeObserver:class {observe(){}disconnect(){}},scrollTo:()=>{},TextDecoder,TextEncoder,Response,Request,Headers,fetch:fetchWithReportFailures,WebSocket:socket});
  for (const [key, value] of Object.entries({'itda.lang':'ko', ...local})) w.localStorage.setItem(key, value);
  for (const [key, value] of Object.entries(session)) w.sessionStorage.setItem(key, value);
  }}).window;
@@ -392,4 +393,53 @@ assert.equal(ingredientsUi.queryByRole('alert'), null);
 ingredientPage.close();
 assert.deepEqual(errors,[]);
 console.log('PASS: separate search and filter empty results, whitespace, lookup errors and retry without blocking the catalog on report errors');
+
+const connections = [];
+class CatalogSocket extends FixtureRealtimeSocket {
+  constructor(url) {
+    super(url);
+    connections.push(this);
+  }
+}
+const explorer = render(origin, {socket:CatalogSocket});
+await wait(() => connections[0]?.subscription);
+const liveDetail = render(origin + '#page=menu&id=garden', {socket:CatalogSocket});
+await wait(() => connections[1]?.subscription);
+const [explorerSocket, detailSocket] = connections;
+assert.deepEqual(explorerSocket.subscription.filters, [{event:'UPDATE',schema:'public',table:'catalog_revision'}]);
+const explorerUi = within(explorer.document.body);
+const detailUi = within(liveDetail.document.body);
+const resultsCount = () => explorer.document.querySelectorAll('.result').length;
+const porkState = () => within(detailUi.getByRole('region',{name:'식재료 정보'}))
+  .getByText('돼지고기',{exact:true}).nextElementSibling.dataset.state;
+const liveSearch = await wait(() => explorerUi.getByLabelText('검색어'));
+fireEvent.change(liveSearch,{target:{value:'가든 채소 보울'}});
+fireEvent.submit(liveSearch.form);
+await click(explorerUi.getByRole('button',{name:'식재료 조건 선택'}));
+await click(explorerUi.getByRole('checkbox',{name:'돼지고기 없음'}));
+await click(explorerUi.getByRole('button',{name:'결과 보기'}));
+await wait(() => resultsCount() === 1 && porkState() === 'no');
+assert.equal(explorer.document.querySelectorAll('.itda-map-pin').length,1);
+const publishedMenu = catalog.menus.find(menu=>menu.id==='garden');
+publishedMenu.ingredients.pork = 'yes';
+explorerSocket.publishRevision(1);
+detailSocket.publishRevision(1);
+await wait(() => resultsCount() === 0 && porkState() === 'yes');
+assert.equal(explorer.document.querySelectorAll('.itda-map-pin').length,0);
+
+detailSocket.interruptSubscription();
+publishedMenu.ingredients.pork = 'no';
+await wait(() => detailSocket.joins === 2 && porkState() === 'no');
+assert.equal(resultsCount(),0);
+explorerSocket.publishRevision(2);
+await wait(() => resultsCount() === 1);
+catalog.restaurants.find(restaurant=>restaurant.id==='leaf').hidden = true;
+explorerSocket.publishRevision(3);
+detailSocket.publishRevision(3);
+await wait(() => resultsCount() === 0 && detailUi.getByText('해당 메뉴 정보를 찾을 수 없습니다.'));
+assert.equal(explorer.document.querySelectorAll('.itda-map-pin').length,0);
+explorer.close();
+liveDetail.close();
+assert.deepEqual(errors,[]);
+console.log('PASS: other open clients refresh menu details, selected filters and map pins after approvals and reconnect.');
 
