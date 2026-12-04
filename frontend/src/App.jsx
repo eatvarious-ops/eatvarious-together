@@ -10,7 +10,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { remote, fromSession, signOut, readDb } from "./store";
+import { remote, fromSession, signOut, readDb, takeGoogleCallback, finishGoogleSignIn } from "./store";
 import { Context } from "./common";
 import { name } from "./domain";
 import Reports from "./Reports";
@@ -118,6 +118,7 @@ function App() {
     [db, setDb] = useState(null),
     [error, setError] = useState(false),
     [notice, setNotice] = useState(""),
+    [googleError, setGoogleError] = useState(false),
     [receipt, setReceipt] = useState(null),
     [selected, setSelected] = useState([]),
     [userLocation, setLocation] = useState(null);
@@ -132,6 +133,7 @@ function App() {
         "#" + (r.page === "home" ? "" : hash),
       );
     } catch {}
+    setGoogleError(false);
     setRoute(r);
     window.scrollTo(0, 0);
   }, []);
@@ -164,7 +166,10 @@ function App() {
     preferences.setItem("itda.lang", lang);
   }, [lang]);
   useEffect(() => {
-    const update = () => setRoute(routeFromHash());
+    const update = () => {
+      setGoogleError(false);
+      setRoute(routeFromHash());
+    };
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
   }, []);
@@ -178,6 +183,22 @@ function App() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(() => {
+    const callback = takeGoogleCallback();
+    if (!callback) return;
+    const fail = () => {
+      go(loginDestination(callback.origin), true);
+      setGoogleError(true);
+    };
+    if (!callback.code) {
+      fail();
+      return;
+    }
+    finishGoogleSignIn(callback.code).then((account) => {
+      setUser(account);
+      go(loginDestination(callback.next), true);
+    }, fail);
+  }, [go]);
   useEffect(() => {
     if (!ready) return;
     refresh();
@@ -197,7 +218,7 @@ function App() {
       return;
     }
     if (!["login", "signup"].includes(route.page))
-      go({ page: "login", next: JSON.stringify(target || route || rootRoute) });
+      go({ page: "login", next: JSON.stringify(target || route), origin: JSON.stringify(route) });
   };
   function finishLogin(account) {
     setUser(account);
@@ -376,6 +397,11 @@ function App() {
           </div>
         </header>
         <div className={`itdaShell ${topLevel ? "itdaRootShell" : ""} ${page === "home" ? "itdaHomeShell" : page === "intake-ingredients" ? "itdaGridShell" : ""}`}>
+        {googleError && (
+          <div className="errorbanner" role="alert">
+            {t("Google 로그인을 완료하지 못했어요. 다시 시도해 주세요.", "Google sign-in was not completed. Please try again.")}
+          </div>
+        )}
         {error && (
           <div className="errorbanner">
             {inAccount

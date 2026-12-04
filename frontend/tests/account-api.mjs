@@ -32,6 +32,13 @@ accounts.set("reviewer", {
   user: makeUser("reviewer", "admin"),
 });
 const sessions = new Map();
+const googleUser = {
+  id: randomUUID(),
+  email: "google-student@example.test",
+  user_metadata: { full_name: "Google Student" },
+  app_metadata: { provider: "google", providers: ["google"] },
+  aud: "authenticated",
+};
 export const intakeCalls = [];
 export async function mockFetch(input, init = {}) {
   const url = new URL(input.url || input),
@@ -53,8 +60,11 @@ export async function mockFetch(input, init = {}) {
     return json({ code: "created" }, 201);
   }
   if (path.endsWith("/token")) {
-    const a = accounts.get(body.email?.split("@")[0]);
-    if (!a || a.password !== body.password)
+    const account = accounts.get(body.email?.split("@")[0]);
+    const signedIn = url.searchParams.get("grant_type") === "pkce"
+      ? body.auth_code === "test-google-code" && body.code_verifier && googleUser
+      : account && account.password === body.password && account.user;
+    if (!signedIn)
       return json(
         { code: "invalid_credentials", msg: "Invalid login credentials" },
         400,
@@ -62,16 +72,16 @@ export async function mockFetch(input, init = {}) {
     const enc = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
     const tok = [
       enc({ alg: "HS256" }),
-      enc({ sub: a.user.id, exp: Math.floor(Date.now() / 1000) + 3600 }),
+      enc({ sub: signedIn.id, exp: Math.floor(Date.now() / 1000) + 3600 }),
       "c2ln",
     ].join(".");
-    sessions.set(tok, a.user);
+    sessions.set(tok, signedIn);
     return json({
       access_token: tok,
       token_type: "bearer",
       refresh_token: randomUUID(),
       expires_in: 3600,
-      user: a.user,
+      user: signedIn,
     });
   }
   if (path.endsWith("/auth/v1/user")) return user ? json(user) : json({}, 401);
@@ -132,7 +142,7 @@ export async function mockFetch(input, init = {}) {
       catalog.reports.push({
         ...body,
         uid: user.id,
-        author: user.user_metadata.username,
+        author: user.user_metadata.username || user.user_metadata.full_name,
         status: "pending",
         created_at: new Date().toISOString(),
       });

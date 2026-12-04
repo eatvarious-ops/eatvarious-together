@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { CircleCheck, Eye, EyeOff } from "lucide-react";
-import { FieldError, FlowBar, useApp, PrimaryButton } from "./common";
-import { registerStudent, signIn } from "./store";
+import { FieldError, FlowBar, useApp, PrimaryButton, SecondaryButton } from "./common";
+import { registerStudent, remote, signIn, signInWithGoogle } from "./store";
 
 function AccountField({ label, error, hint, trailing, ...inputProps }) {
   const id = useId();
@@ -19,7 +19,7 @@ function AccountField({ label, error, hint, trailing, ...inputProps }) {
 }
 
 export default function AccountScreen({ signup, onSwitch, onSuccess, loginContext }) {
-  const { t, back } = useApp();
+  const { t, back, route } = useApp();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -53,6 +53,7 @@ export default function AccountScreen({ signup, onSwitch, onSuccess, loginContex
     unavailable_id: t("사용할 수 없는 아이디예요. 다른 아이디를 입력해 주세요.", "This username is unavailable. Choose another."),
     rate_limit: t("잠시 후 다시 시도해 주세요.", "Too many attempts. Please try again later."),
     network: t("인증 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.", "The account service is unavailable. Please try again later."),
+    google: t("Google 로그인에 실패했어요. 다시 시도해 주세요.", "Google sign-in failed. Please try again."),
   };
   const invalidUsername = ["username", "unavailable_id", "credentials"].includes(error);
   const invalidPassword = ["password", "credentials"].includes(error);
@@ -93,6 +94,18 @@ export default function AccountScreen({ signup, onSwitch, onSuccess, loginContex
         setPassword("");
         fieldError("credentials", passwordField);
       } else setError(Object.hasOwn(messages, e.message) ? e.message : "network");
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  async function startGoogleSignIn() {
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      await signInWithGoogle(route.next, route.origin);
+    } catch {
+      if (alive.current) setError("google");
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -182,6 +195,11 @@ export default function AccountScreen({ signup, onSwitch, onSuccess, loginContex
             ? busy ? t("가입 중…", "Creating account…") : t("가입하기", "Create account")
             : busy ? t("로그인 중…", "Signing in…") : title}
         </PrimaryButton>
+        {!registering && !operator && remote && (
+          <SecondaryButton type="button" className="full" disabled={busy} onClick={startGoogleSignIn}>
+            {t("Google로 로그인", "Sign in with Google")}
+          </SecondaryButton>
+        )}
         {!registering && !operator && (
           <div className="accountSignupLink">
             <span>{t("계정이 없나요?", "Need an account?")}</span>
