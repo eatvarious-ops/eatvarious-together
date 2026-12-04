@@ -5,10 +5,16 @@ import {JSDOM,VirtualConsole} from 'jsdom';
 import {within,fireEvent} from '@testing-library/dom';
 const errors=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));vc.on('error',e=>errors.push(String(e)));
 let nextReportResponse = "fail";
+let failLogout = false;
+let failedLogoutRequests = 0;
 const reportPosts = [];
 let photoUploads = 0;
 async function fetchWithReportFailures(input, init) {
   const url = new URL(input.url || input);
+  if (failLogout && url.pathname === "/auth/v1/logout") {
+    failedLogoutRequests++;
+    return Response.json({ message: "temporary failure" }, { status: 503 });
+  }
   if (url.pathname.startsWith("/storage/v1/object/evidence/") && init?.method === "POST") {
     photoUploads++;
     return Response.json({ Key: url.pathname.split("/object/").at(-1) }, { status: 200 });
@@ -279,8 +285,24 @@ assert.equal(googleReport.status, 'pending');
 const storedSession = Object.fromEntries(Object.entries(returned.localStorage));
 returned.close();
 const reloaded = render(origin + '#page=my', {local:storedSession});
-await wait(() => within(reloaded.document.body).getByRole('button',{name:/Google 계정 제보/}));
+const reloadedUi = within(reloaded.document.body);
+await wait(() => reloadedUi.getByRole('button',{name:/Google 계정 제보/}));
+failLogout = true;
+fireEvent.click(reloadedUi.getByRole('button',{name:'내 계정',exact:true}));
+fireEvent.click(await wait(() => reloadedUi.getByRole('button',{name:'로그아웃',exact:true})));
+await wait(() => reloaded.location.hash === '');
+assert.equal(failedLogoutRequests, 1);
+assert.equal(reloaded.localStorage.getItem('sb-itda-test-auth-token'), null);
+assert.equal(reloaded.localStorage.getItem('itda.lang'), 'ko');
+assert.ok(reloadedUi.getByRole('button',{name:'로그인',exact:true}));
+assert.equal(reloadedUi.queryByRole('button',{name:'내 제보',exact:true}), null);
+assert.ok(reloadedUi.getByText(/이 브라우저에서 로그아웃했어요/));
+const signedOutStorage = Object.fromEntries(Object.entries(reloaded.localStorage));
 reloaded.close();
+const signedOut = render(origin, {local:signedOutStorage});
+await wait(() => signedOut.document.querySelector('.result'));
+assert.ok(within(signedOut.document.body).getByRole('button',{name:'로그인',exact:true}));
+signedOut.close();
 assert.deepEqual(errors,[]);
-console.log('PASS: Google PKCE redirect, cancellation and error recovery, report submission and session persistence');
+console.log('PASS: Google PKCE, report submission, session persistence and local logout after a server failure');
 
