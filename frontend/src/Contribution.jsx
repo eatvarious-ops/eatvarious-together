@@ -4,7 +4,7 @@ import { fields, ingredients, name, methods, types, states, statuses, distance, 
 import MeatInput, { meatKinds } from "./MeatInput";
 import CampusMap, { inCampus } from "./CampusMap";
 import { FieldError, FlowBar, Label, SelectField, useApp, message, PrimaryButton, SecondaryButton, ActionFooter } from "./common";
-import { submitReport, uploadPhoto, naverKey } from "./store";
+import { searchPlaces, submitReport, uploadPhoto, naverKey } from "./store";
 
 function ReportSection({ title, qualifier, children }) {
   return (
@@ -79,6 +79,76 @@ function ReportPhoto({ file, onChange, error }) {
     </div>
   );
 }
+function ReportLocationSearch({ onSelect }) {
+  const { t } = useApp();
+  const [query, setQuery] = useState("");
+  const [phase, setPhase] = useState("idle");
+  const [candidates, setCandidates] = useState([]);
+  const searching = phase === "loading";
+  async function search() {
+    const text = query.trim();
+    if (!text || searching) return;
+    setPhase("loading");
+    setCandidates([]);
+    try {
+      const result = await searchPlaces(text);
+      setCandidates(result.candidates);
+      setPhase(result.candidates.length ? "results" : "empty");
+    } catch {
+      setPhase("error");
+    }
+  }
+  return (
+    <div className="reportLocationSearch">
+      <div className="reportLocationQuery">
+        <Label text={t("위치 검색", "Search for a location")}>
+          <input type="search" value={query} maxLength={60} readOnly={searching}
+            placeholder={t("식당명, 건물명 또는 주소", "Restaurant, building, or address")}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setCandidates([]);
+              setPhase("idle");
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              void search();
+            }} />
+        </Label>
+        <SecondaryButton type="button" onClick={search} disabled={searching || !query.trim()}>
+          {t("위치 찾기", "Find location")}
+        </SecondaryButton>
+      </div>
+      {searching && <p className="reportHint" role="status">{t("위치를 찾는 중이에요.", "Searching for locations.")}</p>}
+      {phase === "error" && <FieldError>{t(
+        "위치를 검색하지 못했어요. 다시 시도하거나 지도에서 직접 지정해 주세요.",
+        "Location search failed. Try again or choose a point on the map.",
+      )}</FieldError>}
+      {phase === "empty" && <p className="reportHint" role="status">{t(
+        "학내 검색 결과가 없어요. 다른 검색어를 입력하거나 지도에서 직접 지정해 주세요.",
+        "No campus locations found. Try another search or choose a point on the map.",
+      )}</p>}
+      {phase === "results" && (
+        <>
+          <p className="reportHint" role="status">{t(
+            `위치 ${candidates.length}곳을 찾았어요. 지도에 표시할 위치를 선택해 주세요.`,
+            `Found ${candidates.length} locations. Select one to pin it on the map.`,
+          )}</p>
+          <ul className="reportLocationResults" aria-label={t("위치 검색 결과", "Location search results")}>
+            {candidates.map((candidate, index) => (
+              <li key={index}>
+                <button type="button" onClick={() => onSelect(candidate)}>
+                  <strong>{candidate.ko}</strong>
+                  {candidate.address && <span>{candidate.address}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
 export function ReportForm({ onSubmitted }) {
   const {
       idx,
@@ -113,6 +183,7 @@ export function ReportForm({ onSubmitted }) {
       ),
     })),
     [pick, setPick] = useState(null),
+    [focusPoint, setFocusPoint] = useState(null),
     [method, setMethod] = useState(""),
     [memo, setMemo] = useState(""),
     [file, setFile] = useState(null),
@@ -122,6 +193,7 @@ export function ReportForm({ onSubmitted }) {
   const nameInput = useRef(null);
   const methodInput = useRef(null);
   const locationInput = useRef(null);
+  const suggestedAddress = useRef("");
   const submitError = useRef(null);
   const submission = useRef(null);
   const uploaded = useRef(null);
@@ -159,6 +231,16 @@ export function ReportForm({ onSubmitted }) {
       ...Object.fromEntries(meatKinds.map((key) => [key, "unknown"])),
       unidentifiedMeat: checked,
     }));
+  }
+  function chooseLocation(point, address = "") {
+    const previous = suggestedAddress.current;
+    suggestedAddress.current = address;
+    setPick(point);
+    setValues((old) => !old.address.trim() || old.address === previous
+      ? { ...old, address }
+      : old);
+    if (locationError || duplicate) setError(null);
+    setDuplicate(null);
   }
   const changes = {};
   if (newMenu || newR) changes.ko = values.ko.trim();
@@ -351,15 +433,15 @@ export function ReportForm({ onSubmitted }) {
                 <div className="reportLocation" role="group" tabIndex={-1} ref={locationInput}
                   aria-label={t("학내 위치 (필수)", "Campus location (required)")}
                   aria-describedby={locationError || outside ? "report-location-error" : "report-location-status"}>
-                  <p className="reportHint">
-                    {t("지도를 눌러 핀을 옮겨 주세요. 끌어서 지도를 움직일 수 있어요.",
-                      "Tap the map to move the pin. Drag to move the map.")}
-                  </p>
+                  <ReportLocationSearch onSelect={({ lat, lng, address }) => {
+                    const point = { lat, lng };
+                    chooseLocation(point, address);
+                    setFocusPoint(point);
+                  }} />
+                  <p className="reportHint">{t("지도에서 직접 위치를 지정하거나 핀을 옮길 수 있어요.",
+                    "Tap the map to choose a location or move the pin.")}</p>
                   <CampusMap restaurants={[]} lang={lang} onSelect={() => {}} pick={pick}
-                    onPick={(point) => {
-                      setPick(point);
-                      if (locationError) setError(null);
-                    }}
+                    onPick={chooseLocation} focusPoint={focusPoint}
                     userLocation={userLocation} onLocate={locate} naverKey={naverKey} />
                   {locationError || outside ? (
                     <FieldError id="report-location-error">{locationError ||

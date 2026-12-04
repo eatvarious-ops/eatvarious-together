@@ -274,6 +274,37 @@
   height: 260px;
   min-height: 0;
 }
+.reportLocationQuery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.reportLocationQuery .formlabel {
+  margin: 0;
+}
+.reportLocationResults {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.reportLocationResults button {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: transparent;
+  text-align: left;
+}
+.reportLocationResults span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 .reportDuplicate {
   display: flex;
   flex-wrap: wrap;

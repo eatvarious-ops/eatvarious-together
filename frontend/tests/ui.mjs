@@ -301,6 +301,45 @@ assert.equal(googleReport.author, 'Google Student');
 assert.equal(googleReport.status, 'pending');
 const storedSession = Object.fromEntries(Object.entries(returned.localStorage));
 returned.close();
+
+const locationForm = render(origin + '#page=form&type=restaurant', {local:storedSession});
+const locationUi = within(locationForm.document.body);
+const locationSearch = await wait(() => locationUi.getByLabelText('위치 검색'));
+const findLocation = () => locationUi.getByRole('button', {name:'위치 찾기'});
+const addressInput = locationUi.getByLabelText('주소 또는 건물');
+const postCount = reportPosts.length;
+assert.ok(findLocation().disabled);
+fireEvent.change(locationUi.getByLabelText('한글 이름 (필수)'), {target:{value:'위치 검색 제보 테스트'}});
+fireEvent.change(locationSearch, {target:{value:'검색 장애'}});
+fireEvent.click(findLocation());
+await wait(() => locationUi.getByRole('alert').textContent.includes('위치를 검색하지 못했어요'));
+fireEvent.change(locationSearch, {target:{value:'결과 없음'}});
+fireEvent.click(findLocation());
+await wait(() => locationUi.getByText(/학내 검색 결과가 없어요/));
+const manualMap = locationUi.getByLabelText(/지도에서 위치 선택/);
+assert.equal(locationForm.document.querySelector('.itda-picked'), null);
+fireEvent.keyDown(manualMap, {key:'Enter'});
+await wait(() => locationForm.document.querySelector('.itda-picked'));
+fireEvent.change(locationSearch, {target:{value:'220동'}});
+assert.equal(fireEvent.keyDown(locationSearch, {key:'Enter', isComposing:true}), true);
+assert.equal(fireEvent.keyDown(locationSearch, {key:'Enter'}), false);
+const locationResult = await wait(() => locationUi.getByRole('button', {name:/테스트 카페 서울대점/}));
+assert.equal(reportPosts.length, postCount);
+fireEvent.click(locationResult);
+await wait(() => locationForm.document.querySelector('.itda-picked'));
+assert.equal(addressInput.value, '관악로 1 301동');
+fireEvent.change(addressInput, {target:{value:'301동 1층'}});
+fireEvent.click(locationResult);
+assert.equal(addressInput.value, '301동 1층');
+fireEvent.click(locationUi.getByRole('button', {name:'식당 추가 제보하기'}));
+await wait(() => locationForm.document.querySelector('.receiptScreen h1'));
+assert.equal(reportPosts.length, postCount + 1);
+assert.deepEqual(reportPosts.at(-1).changes, {
+  ko:'위치 검색 제보 테스트', address:'301동 1층', lat:37.452, lng:126.952,
+});
+locationForm.close();
+console.log('PASS: signed-in restaurant location search, keyboard submission, no matches, retry and saved coordinates');
+
 const reloaded = render(origin + '#page=my', {local:storedSession});
 const reloadedUi = within(reloaded.document.body);
 await wait(() => reloadedUi.getByRole('button',{name:/Google 계정 제보/}));

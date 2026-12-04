@@ -342,9 +342,7 @@ export async function review(id, approve, keys, reason, user) {
   });
   if (result) exception(result);
 }
-// Reviewer intake (INP-10~12). The functions only suggest; registration goes
-// through the same validated report and review_report approval as any report.
-async function invokeAdmin(fn, body) {
+async function invokeIntake(fn, body) {
   if (!remote) exception("notConfigured");
   const { data, error } = await remote.functions.invoke(fn, { body });
   if (error) {
@@ -354,7 +352,7 @@ async function invokeAdmin(fn, body) {
   return data;
 }
 export function searchPlaces(query) {
-  return invokeAdmin("itda-place-search", { query });
+  return invokeIntake("itda-place-search", { query });
 }
 // Large phone photos are scaled down so each upload stays well under the limit.
 async function toImage(file) {
@@ -376,7 +374,7 @@ export async function extractMenus(files) {
   if (!files.length || files.length > 5) exception("invalid_images");
   if (!remote) exception("notConfigured");
   const images = await Promise.all(files.map(toImage));
-  return invokeAdmin("itda-menu-extract", { images });
+  return invokeIntake("itda-menu-extract", { images });
 }
 export async function registerAsAdmin(report, keys, user) {
   if (!user?.admin) exception("unauthorized");
