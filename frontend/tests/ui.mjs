@@ -8,12 +8,21 @@ let nextReportResponse = "fail";
 let failLogout = false;
 let failedLogoutRequests = 0;
 const reportPosts = [];
+const failedReads = new Set();
+const emptyReads = new Set();
 let photoUploads = 0;
 async function fetchWithReportFailures(input, init) {
   const url = new URL(input.url || input);
   if (failLogout && url.pathname === "/auth/v1/logout") {
     failedLogoutRequests++;
     return Response.json({ message: "temporary failure" }, { status: 503 });
+  }
+  if (url.pathname.startsWith('/rest/v1/') && (init?.method || 'GET') === 'GET') {
+    const table = url.pathname.split('/').at(-1);
+    if (failedReads.has(table)) return Response.json({message:'temporary lookup failure'}, {
+      status:503, headers:{'Retry-After':'0'},
+    });
+    if (emptyReads.has(table)) return Response.json([]);
   }
   if (url.pathname.startsWith("/storage/v1/object/evidence/") && init?.method === "POST") {
     photoUploads++;
@@ -277,6 +286,13 @@ assert.equal(returned.location.search, '');
 assert.equal(returned.sessionStorage.getItem('itda.google-login-return'), null);
 assert.equal(returnedUi.queryByRole('button',{name:'제보 관리'}), null);
 fireEvent.change(menuName,{target:{value:'Google 계정 제보'}});
+failedReads.add('menus');
+fireEvent(returned,new returned.Event('storage'));
+await wait(() => returnedUi.getByRole('alert').textContent.includes('목록을 불러오는 데 실패했습니다.'));
+assert.equal(returnedUi.getByLabelText('한글 이름 (필수)').value, 'Google 계정 제보');
+failedReads.clear();
+await click(returnedUi.getByRole('button',{name:'다시 시도',exact:true}));
+await wait(() => returnedUi.queryByRole('alert') === null);
 fireEvent.click(returnedUi.getByRole('button',{name:'메뉴 추가 제보하기'}));
 await wait(() => returned.document.querySelector('.receiptScreen h1'));
 const googleReport = catalog.reports.find(report => report.changes.ko === 'Google 계정 제보');
@@ -305,4 +321,75 @@ assert.ok(within(signedOut.document.body).getByRole('button',{name:'로그인',e
 signedOut.close();
 assert.deepEqual(errors,[]);
 console.log('PASS: Google PKCE, report submission, session persistence and local logout after a server failure');
+
+failedReads.add('restaurants');
+const lookup = render(origin);
+const view = within(lookup.document.body);
+const lookupButton = name => view.getByRole('button', {name, exact:true});
+const lookupCount = () => lookup.document.querySelectorAll('.result').length;
+const lookupError = text => wait(() => view.getByRole('alert').textContent.includes(text));
+await lookupError('식당 목록을 불러오는 데 실패했습니다.');
+assert.equal(lookupCount(), 0);
+const lookupSearch = view.getByLabelText('검색어');
+function searchFor(value) {
+  fireEvent.change(lookupSearch, {target:{value}});
+  fireEvent.submit(lookupSearch.form);
+}
+searchFor('초록');
+await lookupError('검색 결과를 불러오는 데 실패했습니다.');
+await click(lookupButton('검색 지우기'));
+await click(lookupButton('식재료 조건 선택'));
+await click(view.getByRole('checkbox', {name:'돼지고기 없음'}));
+await click(lookupButton('결과 보기'));
+await lookupError('조건에 맞는 결과를 불러오는 데 실패했습니다.');
+assert.equal(view.queryByText('조건을 만족하는 결과가 없습니다.'), null);
+
+failedReads.delete('restaurants');
+failedReads.add('reports');
+emptyReads.add('menus');
+await click(lookupButton('다시 시도'));
+await wait(() => view.getByText('조건을 만족하는 결과가 없습니다.'));
+await wait(() => lookup.document.querySelector('.toast')?.textContent.includes('조건에 맞는 식당이 없습니다.'));
+assert.equal(view.queryByRole('alert'), null);
+assert.equal(lookup.document.querySelectorAll('.itda-map-pin').length, 0);
+await click(lookupButton('검색 및 필터 초기화'));
+await wait(() => lookupCount() > 0);
+searchFor('아무 데도 없는 검색어');
+await wait(() => view.getByText('일치하는 결과가 없습니다.'));
+searchFor('   ');
+await wait(() => view.queryByText('일치하는 결과가 없습니다.') === null);
+assert.equal(lookupCount(), 0);
+assert.equal(view.queryByText('표시할 식당이 없습니다.'), null);
+lookup.close();
+failedReads.clear();
+emptyReads.clear();
+
+failedReads.add('restaurants');
+const place = render(origin + '#page=restaurant&id=leaf');
+const placeUi = within(place.document.body);
+await wait(() => placeUi.getByRole('alert').textContent.includes('식당 정보를 불러오는 데 실패했습니다.'));
+failedReads.delete('restaurants');
+failedReads.add('menus');
+await click(placeUi.getByRole('button', {name:'다시 시도',exact:true}));
+await wait(() => placeUi.getByRole('heading', {name:'초록한끼'}));
+assert.match(placeUi.getByRole('alert').textContent, /메뉴 목록을 불러오는 데 실패했습니다/);
+assert.equal(placeUi.queryByText('등록된 메뉴가 없습니다.'), null);
+failedReads.delete('menus');
+await click(placeUi.getByRole('button', {name:'다시 시도',exact:true}));
+await wait(() => placeUi.getByRole('button', {name:/가든 채소 보울/}));
+assert.equal(placeUi.queryByRole('alert'), null);
+place.close();
+
+failedReads.add('menus');
+const ingredientPage = render(origin + '#page=menu&id=garden');
+const ingredientsUi = within(ingredientPage.document.body);
+await wait(() => ingredientsUi.getByRole('alert').textContent.includes('식재료 정보를 불러오는 데 실패했습니다.'));
+assert.equal(ingredientsUi.queryByText('해당 메뉴 정보를 찾을 수 없습니다.'), null);
+failedReads.clear();
+await click(ingredientsUi.getByRole('button', {name:'다시 시도',exact:true}));
+await wait(() => ingredientsUi.getByRole('heading', {name:'식재료 정보'}));
+assert.equal(ingredientsUi.queryByRole('alert'), null);
+ingredientPage.close();
+assert.deepEqual(errors,[]);
+console.log('PASS: separate search and filter empty results, whitespace, lookup errors and retry without blocking the catalog on report errors');
 
