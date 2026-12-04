@@ -9,6 +9,7 @@
 | 제보 등록 | reports에 type, rid, mid, changes, method, memo, photo 제출 | Google로 로그인한 계정 또는 아이디·비밀번호로 로그인한 학생·운영진 계정 필요. 서버가 사용자와 접수 시각·pending 상태를 기록. 중복·대상 누락·권한 오류는 공개 데이터를 바꾸지 않음 |
 | 내 제보·검토함 | reports 조회 | 사용자에게 본인 기록, 운영진에게 전체 기록. 익명은 빈 목록 |
 | 승인·반려 | review_report(p_id, p_approve, p_keys, p_reason) | 승인된 실제 항목을 approved_keys에 보존. approved, rejected 또는 failed. 이미 처리한 제보와 운영진 외 요청은 거부 |
+| 공개 정보 갱신 알림 | Supabase Realtime `postgres_changes`의 `public.catalog_revision` `UPDATE` 구독 | 승인 트랜잭션이 커밋되면 익명·로그인 클라이언트에 버전 변경을 알린다. 클라이언트는 기존 공개 조회 API로 식당·메뉴를 다시 읽는다. |
 | 사진 | 비공개 evidence 버킷에 사용자 UUID로 시작하는 경로로 업로드 | 소유자·운영진 접근. 공개된 식당·메뉴에서 참조하는 사진만 다른 사용자가 읽을 수 있음 |
 | 운영진 일괄 등록 | 운영진이 reports에 제출한 뒤 같은 id로 review_report(승인) 호출 | 일반 제보와 같은 검증·기록. 승인 실패는 failed로 남아 재시도 가능 |
 | 식당 후보 검색 | functions.invoke('itda-place-search', {query}) | 운영진만. 200 {candidates:[{ko,address,phone,category,lat,lng}], excluded}. 401/403 권한, 400 검색어, 502 search_failed, 503 search_not_configured |
