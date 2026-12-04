@@ -1,5 +1,4 @@
-// Shared helpers for reviewer-only functions. The caller's own access token is
-// checked against Supabase Auth; only app_metadata.role = "admin" may continue.
+// Shared Auth and campus helpers for place search and reviewer intake.
 export const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -10,7 +9,13 @@ export const cors = {
 export const reply = (status: number, body: Record<string, unknown>) =>
   Response.json(body, { status, headers: cors });
 
-export async function requireAdmin(req: Request): Promise<Response | null> {
+type AuthUser = {
+  id: string;
+  is_anonymous?: boolean;
+  app_metadata?: { role?: string; provider?: string; providers?: string[] };
+};
+
+export async function getAuthenticatedUser(req: Request): Promise<AuthUser | Response> {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const token = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -23,6 +28,15 @@ export async function requireAdmin(req: Request): Promise<Response | null> {
   if (res.status === 401 || res.status === 403) return reply(401, { code: "login_required" });
   if (!res.ok) return reply(503, { code: "unavailable" });
   const user = await res.json().catch(() => null);
+  if (typeof user?.id !== "string" || !user.id || user.is_anonymous) {
+    return reply(401, { code: "login_required" });
+  }
+  return user;
+}
+
+export async function requireAdmin(req: Request): Promise<Response | null> {
+  const user = await getAuthenticatedUser(req);
+  if (user instanceof Response) return user;
   if (user?.app_metadata?.role !== "admin") return reply(403, { code: "admin_required" });
   return null;
 }
