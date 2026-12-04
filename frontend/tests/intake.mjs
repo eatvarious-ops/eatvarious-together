@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { catalog, mockFetch, intakeCalls } from "./account-api.mjs";
+import { FixtureRealtimeSocket } from "./realtime-socket.mjs";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { within, fireEvent } from "@testing-library/dom";
 
@@ -32,7 +33,7 @@ const dom = new JSDOM(html, {
   beforeParse(w) {
     Object.assign(w, {
       structuredClone, ResizeObserver: class { observe() {} disconnect() {} }, scrollTo: () => {},
-      TextDecoder, TextEncoder, Response, Request, Headers, fetch: fetchWithApprovalFailures, WebSocket,
+      TextDecoder, TextEncoder, Response, Request, Headers, fetch: fetchWithApprovalFailures, WebSocket: FixtureRealtimeSocket,
       createImageBitmap: async () => ({ width: 3200, height: 2400, close() {} }),
     });
     w.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} });

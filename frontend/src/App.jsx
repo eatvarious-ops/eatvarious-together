@@ -10,7 +10,9 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { remote, fromSession, signOut, readDb, takeGoogleCallback, finishGoogleSignIn } from "./store";
+import {
+  remote, fromSession, signOut, readDb, takeGoogleCallback, finishGoogleSignIn, watchCatalogChanges,
+} from "./store";
 import { Context, LookupFailure } from "./common";
 import { name } from "./domain";
 import Reports from "./Reports";
@@ -319,11 +321,15 @@ function App() {
   }, []);
   useEffect(() => {
     if (!ready || !remote) return;
+    const stopWatching = watchCatalogChanges(refresh);
     const visible = () => {
       if (document.visibilityState === "visible") refresh();
     };
     document.addEventListener("visibilitychange", visible);
-    return () => document.removeEventListener("visibilitychange", visible);
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+      stopWatching();
+    };
   }, [ready, refresh]);
   const v = {
     idx,
