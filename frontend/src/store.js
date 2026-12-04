@@ -6,7 +6,9 @@ const config = window.ITDA_CONFIG || {};
 export const naverKey = config.naverKey || "";
 export const remote =
   config.supabaseUrl && config.supabaseAnonKey
-    ? createClient(config.supabaseUrl, config.supabaseAnonKey)
+    ? createClient(config.supabaseUrl, config.supabaseAnonKey, {
+        auth: { flowType: "pkce", detectSessionInUrl: false },
+      })
     : null;
 // Check the account's role before saving a session or notifying the app.
 const loginClient = remote && createClient(config.supabaseUrl, config.supabaseAnonKey, {
@@ -18,6 +20,7 @@ const loginClient = remote && createClient(config.supabaseUrl, config.supabaseAn
   },
 });
 const key = "itda.preview.catalog.v1";
+const googleReturnKey = "itda.google-login-return";
 export function fromSession(s) {
   const u = s?.user;
   return u
@@ -26,6 +29,7 @@ export function fromSession(s) {
         name:
           u.user_metadata?.username ||
           u.user_metadata?.full_name ||
+          u.user_metadata?.name ||
           u.email?.split("@")[0],
         email: u.email,
         admin: u.app_metadata?.role === "admin",
@@ -41,6 +45,49 @@ export async function registerStudent(username, password) {
     const data = await error.context?.json?.().catch(() => null);
     throw new Error(data?.code || "network");
   }
+}
+export async function signInWithGoogle(next, origin) {
+  if (!remote) throw new Error("network");
+  const redirectTo = new URL(location.pathname, location.origin).href;
+  sessionStorage.setItem(googleReturnKey, JSON.stringify({ next, origin }));
+  try {
+    const { data, error } = await remote.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error || !data?.url) throw error || new Error("network");
+    location.assign(data.url);
+  } catch (error) {
+    sessionStorage.removeItem(googleReturnKey);
+    throw error;
+  }
+}
+export function takeGoogleCallback() {
+  const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const code = url.searchParams.get("code");
+  const hasError = (params) => params.has("error") || params.has("error_code");
+  if (!code && !hasError(url.searchParams) && !hasError(fragment)) return null;
+  let attempt;
+  try {
+    attempt = JSON.parse(sessionStorage.getItem(googleReturnKey));
+    sessionStorage.removeItem(googleReturnKey);
+  } catch {
+    return null;
+  }
+  if (!attempt || !remote) return null;
+  const failed = hasError(url.searchParams) || hasError(fragment);
+  for (const key of ["code", "error", "error_code", "error_description"])
+    url.searchParams.delete(key);
+  if (hasError(fragment)) url.hash = "";
+  history.replaceState(history.state, "", url);
+  return { ...attempt, code: failed ? null : code };
+}
+export async function finishGoogleSignIn(code) {
+  const { data, error } = await remote.auth.exchangeCodeForSession(code);
+  const account = fromSession(data?.session);
+  if (error || !account) throw error || new Error("network");
+  return account;
 }
 export async function signIn(username, password, operator) {
   if (!remote) throw new Error("network");

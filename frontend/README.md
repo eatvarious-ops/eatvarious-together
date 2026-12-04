@@ -12,6 +12,12 @@ Node.js 24에서 이 디렉터리의 `npm ci`, `npm test`, `npm start`를 차례
 2. 학생으로 로그인해 제보한 뒤 로그아웃한다. 로그인 상태가 새로고침 후에도 유지되고, 제보에서 시작한 로그인은 해당 양식으로 돌아가는지 확인한다.
 3. 서버에서 권한을 부여한 운영진 계정으로 로그인해 내 계정의 운영진 검토함을 연다. 일반 계정은 해당 제보 승인 권한이 없다.
 
+## Google 로그인 확인
+
+Supabase Auth의 [Google 제공자 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)에 팀의 Google 웹 OAuth 클라이언트를 연결한다. Google Cloud에는 Supabase가 표시하는 인증 콜백 URL을 등록하고, Supabase의 URL Configuration에는 앱의 배포 주소와 실제 검사에 사용할 개발 주소를 등록한다. Google Client Secret은 Supabase 제공자 설정에 둔다.
+
+학생 로그인 또는 메뉴 상세의 제보 버튼에서 **Google로 로그인**을 선택한다. 처음 인증한 계정은 별도 아이디 등록 없이 제보할 수 있다. 성공하면 로그인 전에 열려던 화면으로 돌아가고, 인증을 취소하면 진입 전 화면에서 다시 시도할 수 있다. 기존 아이디·비밀번호 계정과 Google 계정은 각자의 제보 내역을 조회한다.
+
 ## 지도 연결
 
 - 키가 없는 웹 실행에서는 Leaflet이 표준 OpenStreetMap 온라인 타일을 불러온다. 지도 하단에 현재 표시 중인 데이터의 출처가 나온다.

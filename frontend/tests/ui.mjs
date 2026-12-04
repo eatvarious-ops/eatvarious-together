@@ -27,11 +27,16 @@ async function fetchWithReportFailures(input, init) {
   }
   return mockFetch(input, init);
 }
-const dom=new JSDOM(fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8').replace(/window\.ITDA_CONFIG=[^<]+/, 'window.ITDA_CONFIG={"supabaseUrl":"https://itda-test.supabase.co","supabaseAnonKey":"test-public"}'),{url:'http://localhost/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
+const html=fs.readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8').replace(/window\.ITDA_CONFIG=[^<]+/, 'window.ITDA_CONFIG={"supabaseUrl":"https://itda-test.supabase.co","supabaseAnonKey":"test-public"}');
+function render(url, {local = {}, session = {}, console = vc} = {}) {
+ return new JSDOM(html,{url,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){
  Object.assign(w,{structuredClone,ResizeObserver:class {observe(){}disconnect(){}},scrollTo:()=>{},TextDecoder,TextEncoder,Response,Request,Headers,fetch:fetchWithReportFailures,WebSocket});
- w.localStorage.setItem('itda.lang','ko')
-}});
-const w=dom.window,d=w.document,ui=within(d.body),sleep=()=>new Promise(r=>setTimeout(r,50));
+ for (const [key, value] of Object.entries({'itda.lang':'ko', ...local})) w.localStorage.setItem(key, value);
+ for (const [key, value] of Object.entries(session)) w.sessionStorage.setItem(key, value);
+ }}).window;
+}
+const w=render('http://localhost/');
+const d=w.document,ui=within(d.body),sleep=()=>new Promise(r=>setTimeout(r,50));
 async function wait(fn){for(let i=0;i<50;i++){try{const val=fn();if(val)return val}catch{}await sleep()}throw new Error('Timed out: '+fn+'\n'+errors.join('\n')+'\n'+d.body.textContent.slice(-2000))}
 const btn=(n)=>ui.getByRole('button',{name:n,exact:true});
 async function click(el){fireEvent.click(el);await sleep()}
@@ -67,6 +72,7 @@ fill(2,'fixture-student');await submit('가입하기');
 assert.equal(form().getByRole('status').textContent,'계정이 만들어졌어요. 비밀번호를 입력해 로그인하세요.');
 fill(1,'fixture-wrong');await submit('로그인');assert.match(d.body.textContent,/아이디 또는 비밀번호를 확인/);
 await click(btn('운영진 로그인'));
+assert.equal(form().queryByRole('button',{name:'Google로 로그인'}), null);
 fill(1,'fixture-student');await submit('로그인');
 assert.match(form().getByRole('alert').textContent, /운영진 계정으로 로그인/);
 assert.equal(w.localStorage.getItem('sb-itda-test-auth-token'), null);
@@ -213,4 +219,52 @@ assert.doesNotMatch(d.querySelector('.result').textContent,/가든 채소 보울
 await click(btn('Switch to English'));assert.equal(w.localStorage.getItem('itda.lang'),'en');assert.ok(ui.getByRole('heading',{name:'Campus food finder.'}));assert.deepEqual(errors,[]);
 console.log('PASS: search/filters, login and report retry, review/rejection, persisted partial approval in My reports and public menu, language preference');
 w.close();
+
+const origin = 'http://localhost/';
+const navigation = new VirtualConsole();
+let redirected = false;
+navigation.on('jsdomError', error => {
+  if (error.type === 'not-implemented' && error.message.includes('navigation')) redirected = true;
+  else errors.push(error.message);
+});
+const start = render(origin + '#page=restaurant&id=leaf', {console:navigation});
+const startUi = within(start.document.body);
+fireEvent.click(await wait(() => startUi.getByRole('button',{name:'메뉴 추가',exact:true})));
+fireEvent.click(await wait(() => startUi.getByRole('button',{name:'Google로 로그인',exact:true})));
+await wait(() => redirected);
+const session = Object.fromEntries(Object.entries(start.sessionStorage));
+const local = Object.fromEntries(Object.entries(start.localStorage));
+assert.ok(Object.keys(local).some(key => key.includes('code-verifier')));
+assert.ok(session['itda.google-login-return']);
+start.close();
+
+for (const callback of ['#error=access_denied', '?code=invalid-code']) {
+  const failed = render(origin + callback, {session, local});
+  const failedUi = within(failed.document.body);
+  await wait(() => failedUi.getByRole('alert').textContent.includes('Google 로그인'));
+  assert.match(failed.location.hash, /page=restaurant&id=leaf/);
+  assert.equal(failed.location.search, '');
+  assert.equal(failed.sessionStorage.getItem('itda.google-login-return'), null);
+  failed.close();
+}
+
+const returned = render(origin + '?code=test-google-code', {session, local});
+const returnedUi = within(returned.document.body);
+const menuName = await wait(() => returnedUi.getByLabelText('한글 이름 (필수)'));
+assert.equal(returned.location.search, '');
+assert.equal(returned.sessionStorage.getItem('itda.google-login-return'), null);
+assert.equal(returnedUi.queryByRole('button',{name:'제보 관리'}), null);
+fireEvent.change(menuName,{target:{value:'Google 계정 제보'}});
+fireEvent.click(returnedUi.getByRole('button',{name:'메뉴 추가 제보하기'}));
+await wait(() => returned.document.querySelector('.receiptScreen h1'));
+const googleReport = catalog.reports.find(report => report.changes.ko === 'Google 계정 제보');
+assert.equal(googleReport.author, 'Google Student');
+assert.equal(googleReport.status, 'pending');
+const storedSession = Object.fromEntries(Object.entries(returned.localStorage));
+returned.close();
+const reloaded = render(origin + '#page=my', {local:storedSession});
+await wait(() => within(reloaded.document.body).getByRole('button',{name:/Google 계정 제보/}));
+reloaded.close();
+assert.deepEqual(errors,[]);
+console.log('PASS: Google PKCE redirect, cancellation and error recovery, report submission and session persistence');
 
