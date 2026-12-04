@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronRight, FilePenLine, Flag, ImagePlus, ListPlus, Pencil, Plus } from "lucide-react";
-import { FlowBar, formatDistance, useApp, PrimaryButton, SecondaryButton, ActionFooter } from "./common";
+import { FlowBar, formatDistance, useApp, PrimaryButton, SecondaryButton, ActionFooter, Photo } from "./common";
 import { distance, fields, ingredients, matches, methods, name, origin, states, tagList } from "./domain";
 
 function CheckedDate({ date }) {
@@ -32,6 +32,7 @@ function MenuInfo({ menu }) {
     <>
       <section className="catalogDetailSection" aria-labelledby="menu-ingredients">
         <h2 id="menu-ingredients">{t("식재료 정보", "Ingredient information")}</h2>
+        {matches(menu, ["meat"]) && <p className="catalogMatch">{t("고기 없음", "No meat")}</p>}
         <p className="catalogDetailHelp">{t("기록된 확인 결과를 그대로 보여 드려요",
           "These are the recorded verification results.")}</p>
         <dl className="catalogIngredients">
@@ -76,14 +77,16 @@ function MenuInfo({ menu }) {
 }
 
 function RestaurantMenus({ restaurant }) {
-  const { db, lang, t, selected, go, user } = useApp();
+  const { db, idx, lang, t, selected, go, user } = useApp();
   const rows = db.menus
     .filter((menu) => menu.rid === restaurant.id && !menu.hidden)
     .map((menu) => ({
-      menu, tagCount: tagList(menu).length, matched: selected.length > 0 && matches(menu, selected),
+      menu,
+      menuTags: tagList(menu),
+      matched: selected.length > 0 && matches(menu, selected),
     }))
     .sort((a, b) =>
-      Number(b.matched) - Number(a.matched) || b.tagCount - a.tagCount ||
+      Number(b.matched) - Number(a.matched) || b.menuTags.length - a.menuTags.length ||
       a.menu.ko.localeCompare(b.menu.ko, "ko"),
     );
   return (
@@ -94,12 +97,19 @@ function RestaurantMenus({ restaurant }) {
         </h2>
         {rows.length ? (
           <ul className="catalogMenuList">
-            {rows.map(({ menu, matched }) => (
+            {rows.map(({ menu, menuTags, matched }) => (
               <li key={menu.id}>
                 <button type="button" className="menuRow"
                   onClick={() => go({ page: "menu", id: menu.id })}>
+                  {menu.photo && <Photo path={menu.photo} className="catalogMenuPhoto" />}
                   <span className="catalogMenuText">
                     <strong>{name(menu, lang)}</strong>
+                    {menu.en && menu.en !== menu.ko && (
+                      <small className="catalogMenuMeta" lang={idx ? "ko" : "en"}>{idx ? menu.ko : menu.en}</small>
+                    )}
+                    {menuTags.length > 0 && (
+                      <small className="catalogMenuMeta">{menuTags.map((tag) => tag.label[idx]).join(" · ")}</small>
+                    )}
                     {matched && <small className="catalogMatch">
                       {t("선택 조건 충족", "Matches selected filters")}
                     </small>}
@@ -176,7 +186,7 @@ export default function CatalogDetail() {
               {menu && <p>{name(restaurant, lang)}</p>}
               <h1>{name(entity, lang)}</h1>
               {!menu && entity.en && <p>{idx ? entity.ko : entity.en}</p>}
-              {!menu && address && <p className="catalogDetailMeta">{address}</p>}
+              {!menu && <p className="catalogDetailMeta">{address || t("정보 없음", "Information unavailable")}</p>}
               {menu && (
                 <p className="catalogDetailMeta">{lastChecked
                   ? <>{t("마지막 확인", "Last checked")} <CheckedDate date={lastChecked} /></>
@@ -192,12 +202,11 @@ export default function CatalogDetail() {
                     <dd>{(idx ? restaurant.hoursEn || restaurant.hours : restaurant.hours) ||
                       t("운영 시간 미확인", "Hours unknown")}</dd>
                   </div>
-                  {restaurant.phone && (
-                    <div>
-                      <dt>{t("전화번호", "Phone number")}</dt>
-                      <dd><a href={`tel:${restaurant.phone}`}>{restaurant.phone}</a></dd>
-                    </div>
-                  )}
+                  <div>
+                    <dt>{t("전화번호", "Phone number")}</dt>
+                    <dd>{restaurant.phone ? <a href={`tel:${restaurant.phone}`}>{restaurant.phone}</a>
+                      : t("정보 없음", "Information unavailable")}</dd>
+                  </div>
                   <div>
                     <dt>{userLocation ? t("현재 위치에서", "From your location")
                       : t("인문대학 1동에서", "From Humanities Building 1")}</dt>

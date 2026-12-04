@@ -409,7 +409,18 @@
   display: block;
   font-weight: 550;
 }
-.catalogMenuText .catalogMatch {
+.catalogMenuMeta {
+  display: block;
+  color: var(--muted);
+}
+.catalogMenuPhoto {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.catalogMatch {
   color: var(--green-dark);
   font-weight: 700;
 }
